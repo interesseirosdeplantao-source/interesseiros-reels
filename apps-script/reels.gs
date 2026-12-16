@@ -7,10 +7,12 @@ const REELS_REPO = 'interesseirosdeplantao-source/interesseiros-reels';
 const REELS_PLANILHA = '1JEWE89RWq_xl0-8z8T4sksQhU451eGzOYmCFEC9MLtk';
 const REELS_ABA = 'Reels prontos';
 const REELS_PASTA = 'Reels prontos (automáticos)';
+// pacotes de teste de 16/12 (não importar)
+const REELS_IGNORAR = ['reels-2026-12-16-1606', 'reels-2026-12-16-1610', 'reels-2026-12-16-1612'];
 
 function importarReels() {
   const props = PropertiesService.getScriptProperties();
-  const jaImportados = JSON.parse(props.getProperty('REELS_IMPORTADOS') || '[]');
+  const jaImportados = JSON.parse(props.getProperty('REELS_IMPORTADOS') || '[]').concat(REELS_IGNORAR);
   const resp = UrlFetchApp.fetch('https://api.github.com/repos/' + REELS_REPO + '/releases?per_page=5',
     { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
   if (resp.getResponseCode() !== 200) throw new Error('GitHub respondeu ' + resp.getResponseCode());
