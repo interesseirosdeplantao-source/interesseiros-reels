@@ -7,8 +7,8 @@ const REELS_REPO = 'interesseirosdeplantao-source/interesseiros-reels';
 const REELS_PLANILHA = '1JEWE89RWq_xl0-8z8T4sksQhU451eGzOYmCFEC9MLtk';
 const REELS_ABA = 'Reels prontos';
 const REELS_PASTA = 'Reels prontos (automáticos)';
-// pacotes de teste de 16/12 (não importar)
-const REELS_IGNORAR = ['reels-2026-12-16-1606', 'reels-2026-12-16-1610', 'reels-2026-12-16-1612'];
+// pacotes de teste de 16/12 (não importar; o 1625 tinha 1 produto por vídeo)
+const REELS_IGNORAR = ['reels-2026-12-16-1606', 'reels-2026-12-16-1610', 'reels-2026-12-16-1612', 'reels-2026-12-16-1625'];
 
 function importarReels() {
   const props = PropertiesService.getScriptProperties();
