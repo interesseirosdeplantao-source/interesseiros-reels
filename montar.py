@@ -20,7 +20,8 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 RAIZ = Path(__file__).resolve().parent
 FONTES = RAIZ / "fontes"
 W, H, FPS = 1080, 1920, 30
-T1, T2, T3, XF = 3.2, 4.2, 2.0, 0.3  # duração das cenas e da transição
+T1, TP, T3, XF = 3.2, 2.2, 2.0, 0.3  # gancho, cada produto, final, transição
+POR_REEL = 3  # duração das cenas e da transição
 
 LARANJA = (242, 107, 29); PETROLEO = (14, 77, 92); CREME = (255, 246, 234)
 AMARELO = (255, 201, 60); TINTA = (31, 42, 46); BRANCO = (255, 255, 255)
@@ -141,10 +142,10 @@ def cartao_produto(foto, caminho):
     base.save(caminho, quality=92)
 
 
-def camada_produto(nome, loja_txt, caminho):
+def camada_produto(nome, loja_txt, caminho, k=1, total=3):
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    texto_central(d, ["Achado do dia"], fonte("Baloo2.ttf", 104, 800), 170, PETROLEO + (255,))
+    texto_central(d, [f"Achado {k} de {total}"], fonte("Baloo2.ttf", 104, 800), 170, PETROLEO + (255,))
     etiqueta(d, loja_txt, fonte("Baloo2.ttf", 64, 800), W / 2, 330, LARANJA + (255,), BRANCO)
     f = fonte("Nunito.ttf", 58, 800)
     linhas = quebrar(d, nome, f, W - 160)[:2]
@@ -204,18 +205,34 @@ def tema_do(nome):
 
 
 def escolher(prods, usados, n):
+    """Devolve n grupos de 3 produtos, de preferência do mesmo tema."""
     cand = [p for p in prods if p["id"] not in usados and not EXCLUIR.search(norm(p["nome"])) and "magalu" not in norm(p["loja"]) and "magazine" not in norm(p["loja"])]
     random.shuffle(cand)
     por_tema = {}
     for p in cand:
         p["tema"], p["gancho"], p["busca"] = tema_do(p["nome"])
         por_tema.setdefault(p["tema"], []).append(p)
-    escolhidos, temas = [], [t for t in por_tema if t != "geral"] + (["geral"] if "geral" in por_tema else [])
-    while len(escolhidos) < n and any(por_tema.values()):
+    grupos = []
+    temas = sorted(por_tema, key=lambda t: -len(por_tema[t]))
+    while len(grupos) < n and sum(len(v) for v in por_tema.values()) >= POR_REEL:
+        avancou = False
         for t in temas:
-            if por_tema.get(t) and len(escolhidos) < n:
-                escolhidos.append(por_tema[t].pop())
-    return escolhidos
+            if len(grupos) >= n:
+                break
+            if len(por_tema[t]) >= POR_REEL + 1:  # +1 de reserva caso uma foto falhe
+                grupos.append([por_tema[t].pop() for _ in range(POR_REEL + 1)])
+                avancou = True
+        if not avancou:  # sobras: mistura temas
+            resto = [p for t in temas for p in por_tema[t]]
+            for t in temas:
+                por_tema[t] = []
+            while len(grupos) < n and len(resto) >= POR_REEL:
+                g = [resto.pop() for _ in range(min(POR_REEL + 1, len(resto)))]
+                for p in g[1:]:
+                    p["gancho"], p["busca"] = g[0]["gancho"], g[0]["busca"]
+                grupos.append(g)
+            break
+    return grupos
 
 
 def video_pexels(busca, chave, destino, ja_usados):
@@ -277,36 +294,44 @@ def ffmpeg(args):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + args, check=True)
 
 
-def montar_reel(clipe, inicio, foto, gancho, nome, loja_txt, saida, tmp):
+def montar_reel(clipe, inicio, itens, gancho, saida, tmp):
+    """itens = lista de (foto, nome, loja_txt)."""
     tmp.mkdir(parents=True, exist_ok=True)
     camada_gancho(gancho, tmp / "g.png")
-    cartao_produto(foto, tmp / "c.jpg")
-    camada_produto(nome, loja_txt, tmp / "p.png")
     quadro_final(tmp / "f.jpg")
-    n2 = int((T2 + XF) * FPS)
-    filtro = (
-        f"[0:v]trim=start={inicio}:duration={T1 + XF},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,"
-        f"crop={W}:{H},fps={FPS},format=yuv420p[v0];"
-        f"[v0][1:v]overlay=0:0:enable='gte(t,0.15)'[s1];"
-        f"[2:v]scale={int(W*1.25)}:-1,zoompan=z='min(zoom+0.0009,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={n2}:s={W}x{H}:fps={FPS},"
-        f"format=yuv420p[c2];[c2][3:v]overlay=0:0[s2];"
-        f"[4:v]scale={W}:{H},zoompan=z='min(zoom+0.0012,1.06)':d={int((T3)*FPS)}:s={W}x{H}:fps={FPS},format=yuv420p[s3];"
-        f"[s1][s2]xfade=transition=slideleft:duration={XF}:offset={T1}[a];"
-        f"[a][s3]xfade=transition=fade:duration={XF}:offset={T1 + T2}[v]"
-    )
-    total = T1 + T2 + T3 + XF
-    ffmpeg(["-i", str(clipe), "-loop", "1", "-i", str(tmp / "g.png"), "-loop", "1", "-i", str(tmp / "c.jpg"),
-            "-loop", "1", "-i", str(tmp / "p.png"), "-loop", "1", "-i", str(tmp / "f.jpg"),
-            "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-            "-filter_complex", filtro, "-map", "[v]", "-map", "5:a", "-t", f"{total:.2f}",
+    entradas = ["-i", str(clipe), "-loop", "1", "-i", str(tmp / "g.png")]
+    for k, (foto, nome, loja_txt) in enumerate(itens, 1):
+        cartao_produto(foto, tmp / f"c{k}.jpg")
+        camada_produto(nome, loja_txt, tmp / f"p{k}.png", k, len(itens))
+        entradas += ["-loop", "1", "-i", str(tmp / f"c{k}.jpg"), "-loop", "1", "-i", str(tmp / f"p{k}.png")]
+    ifinal = 2 + 2 * len(itens)
+    entradas += ["-loop", "1", "-i", str(tmp / "f.jpg"), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
+    nprod = int((TP + XF) * FPS)
+    f = [f"[0:v]trim=start={inicio}:duration={T1 + XF},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,"
+         f"crop={W}:{H},fps={FPS},format=yuv420p[v0]",
+         "[v0][1:v]overlay=0:0:enable='gte(t,0.15)'[s0]"]
+    for k in range(1, len(itens) + 1):
+        c, pcam = 2 * k, 2 * k + 1
+        f.append(f"[{c}:v]scale={int(W*1.25)}:-1,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                 f"d={nprod}:s={W}x{H}:fps={FPS},format=yuv420p[c{k}];[c{k}][{pcam}:v]overlay=0:0[s{k}]")
+    f.append(f"[{ifinal}:v]scale={W}:{H},zoompan=z='min(zoom+0.0012,1.06)':d={int(T3*FPS)}:s={W}x{H}:fps={FPS},format=yuv420p[sf]")
+    atual, off = "s0", T1
+    for k in range(1, len(itens) + 1):
+        f.append(f"[{atual}][s{k}]xfade=transition=slideleft:duration={XF}:offset={off:.2f}[x{k}]")
+        atual, off = f"x{k}", off + TP
+    f.append(f"[{atual}][sf]xfade=transition=fade:duration={XF}:offset={off:.2f}[v]")
+    total = off + T3 + XF
+    ffmpeg(entradas + ["-filter_complex", ";".join(f), "-map", "[v]", "-map", f"{ifinal + 1}:a", "-t", f"{total:.2f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p", "-r", str(FPS),
             "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(saida)])
 
 
-def legenda(p, loja_txt):
-    return (f"#publi | {p['gancho']} 🐾\n{nome_curto(p['nome'], 70)}, {loja_txt}.\n"
+def legenda(grupo, lojas):
+    itens = "\n".join(f"• {nome_curto(p['nome'], 60)} ({l.split(' ', 1)[1]})" for p, l in zip(grupo, lojas))
+    especie = "gatos" if "gato" in norm(grupo[0]["gancho"] + " ".join(p["nome"] for p in grupo)) else "cachorro"
+    return (f"#publi | {grupo[0]['gancho']} 🐾\n{itens}\n"
             f"O preço do dia a gente manda no grupo.\n💬 Comenta QUERO que te envio o link do grupo\n"
-            f"#interesseirosdeplantao #achadinhospet #promocaopet #{'gatos' if 'gato' in norm(p['gancho'] + p['nome']) else 'cachorro'} #ofertapet")
+            f"#interesseirosdeplantao #achadinhospet #promocaopet #{especie} #ofertapet")
 
 
 def duracao(arq):
@@ -328,41 +353,53 @@ def main():
 
     if a.teste:
         ffmpeg(["-f", "lavfi", "-i", f"testsrc2=size=720x1280:rate=30:duration=6", "-pix_fmt", "yuv420p", str(tmp / "clip.mp4")])
-        im = Image.new("RGB", (800, 800), (240, 240, 240)); ImageDraw.Draw(im).ellipse([150, 150, 650, 650], fill=LARANJA); im.save(tmp / "foto.jpg")
-        prods = [{"id": "1", "loja": "Shopee", "nome": "Arranhador Para Gatos Poste Brinquedo Bolinha Interativo Sisal 40cm", "foto": ""}]
-        escolhidos = escolher(prods, set(), 1)
+        for k, cor in enumerate([LARANJA, PETROLEO, AMARELO, TINTA]):
+            im = Image.new("RGB", (800, 800), (240, 240, 240)); ImageDraw.Draw(im).ellipse([150, 150, 650, 650], fill=cor); im.save(tmp / f"foto{k}.jpg")
+        prods = [{"id": str(k), "loja": "Shopee", "nome": f"Arranhador Para Gatos Modelo {k} Sisal 40cm Com Bolinha", "foto": ""} for k in range(4)]
+        grupos = escolher(prods, set(), 1)
     else:
         prods = ler_catalogo(os.environ["CATALOGO_CSV"])
-        escolhidos = escolher(prods, set(reg["produtos"]), a.n * 3)
-    print(f"{len(escolhidos)} produtos escolhidos")
+        grupos = escolher(prods, set(reg["produtos"]), a.n + 5)
+    print(f"{len(grupos)} grupos de produtos")
 
     pex_usados = set(reg["pexels"])
     with open(saida / "legendas.csv", "w", newline="", encoding="utf-8") as fcsv:
         wr = csv.writer(fcsv); wr.writerow(["arquivo", "legenda", "produto", "loja", "id", "credito_video"])
         i = 0
-        for p in escolhidos:
+        for grupo in grupos:
             if i >= a.n:
                 break
-            i += 1
-            loja_txt = next((v for k, v in LOJA_TXT.items() if k in norm(p["loja"])), "na loja online")
-            nome = nome_curto(p["nome"])
-            arq = saida / f"reel-{i:02d}.mp4"
+            arq = saida / f"reel-{i + 1:02d}.mp4"
             try:
+                ok = []
+                for j, p in enumerate(grupo):
+                    if len(ok) == POR_REEL:
+                        break
+                    try:
+                        foto = tmp / f"foto{j}.jpg" if a.teste else baixar(p["foto"], tmp / f"f{i}_{j}.jpg")
+                        ok.append((p, foto))
+                    except Exception as e:
+                        print("foto falhou", p["id"], e, file=sys.stderr)
+                if len(ok) < POR_REEL:
+                    raise RuntimeError("menos de 3 fotos")
+                lojas = [next((v for k, v in LOJA_TXT.items() if k in norm(p["loja"])), "na loja online") for p, _ in ok]
                 if a.teste:
-                    clipe, foto, credito = tmp / "clip.mp4", tmp / "foto.jpg", "teste"
+                    clipe, credito = tmp / "clip.mp4", "teste"
                 else:
-                    foto = baixar(p["foto"], tmp / f"foto{i}.jpg")
-                    v, banco = video_pet(p["busca"], tmp / f"clip{i}.mp4", pex_usados)
+                    v, banco = video_pet(grupo[0]["busca"], tmp / f"clip{i}.mp4", pex_usados)
                     clipe, credito = tmp / f"clip{i}.mp4", f"{v['user']['name']} ({banco})"
                 d = duracao(clipe)
                 inicio = round(random.uniform(0, max(0, d - T1 - XF - 0.5)), 2)
-                montar_reel(clipe, inicio, foto, p["gancho"], nome, loja_txt, arq, tmp / f"r{i}")
-                wr.writerow([arq.name, legenda(p, loja_txt), p["nome"], p["loja"], p["id"], credito])
-                reg["produtos"].append(p["id"])
-                print("ok", arq.name, "|", p["gancho"], "|", nome)
+                itens = [(foto, nome_curto(p["nome"]), l) for (p, foto), l in zip(ok, lojas)]
+                montar_reel(clipe, inicio, itens, grupo[0]["gancho"], arq, tmp / f"r{i}")
+                ps = [p for p, _ in ok]
+                wr.writerow([arq.name, legenda(ps, lojas), " | ".join(p["nome"] for p in ps), " | ".join(p["loja"] for p in ps),
+                             " | ".join(p["id"] for p in ps), credito])
+                reg["produtos"] += [p["id"] for p in ps]
+                i += 1
+                print("ok", arq.name, "|", grupo[0]["gancho"], "|", " / ".join(nome_curto(p["nome"], 30) for p in ps))
             except Exception as e:
-                print("pulei", p.get("id"), e, file=sys.stderr)
-                i -= 1
+                print("pulei grupo", e, file=sys.stderr)
     reg["pexels"] = sorted(pex_usados)
     if not a.teste:
         reg_path.write_text(json.dumps(reg, ensure_ascii=False, indent=1))
