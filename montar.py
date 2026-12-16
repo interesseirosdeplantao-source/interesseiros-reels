@@ -332,8 +332,8 @@ def abertura_ia(tema, busca, destino, tmp):
     fundo = arte.cena_ia(cena + extra + ", " + arte.ESTILO, tmp / "cena.jpg", 1080, 1920)
     titulo, destaque, sub = TITULOS.get(tema, TITULOS["geral"])
     d = {"titulo": titulo, "destaque": destaque, "sub": sub, "cta": "", "formato": "reel",
-         "fundo": Path(fundo).as_uri(), "produto": "", "ia": True}
-    arte.desenhar([(Path(destino).name, d)], Path(destino).parent)
+         "fundo": Path(fundo).resolve().as_uri(), "produto": "", "ia": True}
+    arte.desenhar([(Path(destino).name, d)], Path(destino).resolve().parent)
     return destino
 
 

@@ -112,7 +112,7 @@ def main():
     else:
         fundo = arte.cena_ia(tema["cena"] + extra + ", " + arte.ESTILO, tmp / "cena.jpg", 1088, 1360)
     arte.desenhar([("1-capa.png", {"titulo": titulo, "destaque": destaque, "sub": tema["sub"], "cta": CTA,
-                                    "fundo": Path(fundo).as_uri(), "produto": "", "ia": True})], pasta)
+                                    "fundo": Path(fundo).resolve().as_uri(), "produto": "", "ia": True})], pasta)
     for k, (p, foto, loja) in enumerate(ok, 1):
         slide_produto(foto, p["nome"], loja, k, pasta / f"{k + 1}-produto.png", tmp)
 
