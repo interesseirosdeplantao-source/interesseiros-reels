@@ -112,7 +112,9 @@ def main_ia():
     for nome, cena, d in TESTES_IA:
         d = dict(d); reel = d.get("formato") == "reel"
         try:
-            f = cena_ia(cena + ", " + ESTILO, TMP / (nome + ".jpg"), 1088 if not reel else 1080, 1360 if not reel else 1920)
+            extra = (", wide shot from a distance, the main subject is small and placed exactly in the vertical center of the frame, "
+                     "the bottom 35% of the frame is empty plain wooden floor with nothing on it") if reel else ""
+            f = cena_ia(cena + extra + ", " + ESTILO, TMP / (nome + ".jpg"), 1088 if not reel else 1080, 1360 if not reel else 1920)
             d["fundo"] = Path(f).as_uri(); d["produto"] = ""; d["ia"] = True
             itens.append((nome, d))
         except Exception as e:
