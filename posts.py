@@ -23,10 +23,10 @@ CAO, GATO = montar.CAO_IA, montar.GATO_IA
 
 # tema: título, destaque, cursiva, produtos (regex no nome), cena, abertura da legenda
 TEMAS = [
-    {"id": "parece-caro", "titulo": "parece caro, mas é da {loja}", "destaque": "{loja}", "sub": "pet chique, bolso feliz 😏",
+    {"id": "parece-caro", "titulo": "parece caro, mas é {loja}", "destaque": "{destaque}", "sub": "pet chique, bolso feliz 😏",
      "busca": r"cama|caminha|fonte|arranhador|comedouro elevado|bebedouro|toca|casinha",
      "cena": CAO + " resting on an elegant modern pet bed next to a stylish ceramic water fountain in a chic living room",
-     "intro": "Parece coisa de pet shop chique, mas saiu da {loja_txt}:"},
+     "intro": "Parece coisa de pet shop chique, mas saiu {loja_txt}:"},
     {"id": "carrinho", "titulo": "o que eu coloquei no carrinho", "destaque": "carrinho", "sub": "tem coisa boa aqui 👀",
      "busca": r".", "cena": CAO + " sitting curiously next to an open delivery cardboard box with new pet toys and treats on the living-room floor",
      "intro": "O que foi pro meu carrinho esta semana:"},
@@ -103,9 +103,9 @@ def main():
     if len(ok) < 3:
         sys.exit(f"tema {tema['id']}: menos de 3 produtos com foto")
 
-    loja_curta = "shopee" if "shopee" in montar.norm(ok[0][0]["loja"]) else "mercado livre"
-    titulo = tema["titulo"].format(loja=loja_curta)
-    destaque = tema["destaque"].format(loja=loja_curta.split()[0])
+    shopee = "shopee" in montar.norm(ok[0][0]["loja"])
+    titulo = tema["titulo"].format(loja="da shopee" if shopee else "do ML")
+    destaque = tema["destaque"].format(destaque="shopee" if shopee else "ML")
     extra = ", the upper 40% of the frame is a calm softly blurred wall, subject in the lower half"
     if a.teste:
         Image.new("RGB", (1088, 1360), (190, 160, 130)).save(tmp / "cena.jpg"); fundo = tmp / "cena.jpg"
@@ -117,7 +117,7 @@ def main():
         slide_produto(foto, p["nome"], loja, k, pasta / f"{k + 1}-produto.png", tmp)
 
     itens = "\n".join(f"• {montar.nome_curto(p['nome'], 60)} ({loja.split(' ', 1)[1]})" for p, _, loja in ok)
-    intro = tema["intro"].format(loja_txt="Shopee" if loja_curta == "shopee" else "Mercado Livre")
+    intro = tema["intro"].format(loja_txt="da Shopee" if shopee else "do Mercado Livre")
     legenda = (f"#publi | {intro}\n{itens}\n\nO preço do dia a gente manda no grupo do WhatsApp (link na bio) 📲\n"
                f"Salva pra não perder e manda pra quem tem pet 🐾\n"
                f"#interesseirosdeplantao #achadinhospet #promocaopet #ofertapet #{tema['id'].replace('-', '')}")
