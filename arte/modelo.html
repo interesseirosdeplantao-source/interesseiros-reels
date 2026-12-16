@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Oswald;src:url(../fontes/Oswald.ttf);font-weight:200 700}
+@font-face{font-family:Caveat;src:url(../fontes/Caveat.ttf);font-weight:400 700}
+@font-face{font-family:Poppins;src:url(../fontes/Poppins-SemiBold.ttf);font-weight:600}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:var(--w);height:var(--h);overflow:hidden;background:#222}
+#arte{position:relative;width:var(--w);height:var(--h);overflow:hidden}
+#fundo{position:absolute;inset:0;background-size:cover;background-position:center;filter:saturate(1.05) brightness(1.02)}
+#sombra{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,6,.62) 0%,rgba(20,12,6,.35) 28%,rgba(0,0,0,0) 48%,rgba(0,0,0,0) 72%,rgba(20,12,6,.35) 100%)}
+#topo{position:absolute;left:70px;right:70px;top:var(--topo)}
+#titulo{font-family:Oswald;font-weight:600;font-size:var(--tt);line-height:1.0;color:#fff;letter-spacing:-1px;text-shadow:0 3px 18px rgba(0,0,0,.25)}
+#titulo .d{position:relative;display:inline-block}
+#sub{margin-top:14px;font-family:Caveat,'Noto Color Emoji';font-weight:700;font-size:var(--st);color:#FFC93C;text-shadow:0 2px 10px rgba(0,0,0,.3)}
+#produto{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--pb);max-width:var(--pw);max-height:var(--ph);filter:drop-shadow(0 26px 22px rgba(0,0,0,.35))}
+#pilula{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--cb);width:var(--cw);background:#FFCF3F;border-radius:999px;padding:22px 40px;text-align:center;
+ font-family:Poppins,'Noto Color Emoji';font-weight:600;font-size:var(--ct);line-height:1.22;color:#1F2A2E;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+#selo{position:absolute;right:40px;top:40px;font-family:Poppins;font-size:24px;color:#fff;background:rgba(0,0,0,.35);padding:8px 16px;border-radius:999px;display:none}
+svg.circ{position:absolute;overflow:visible;pointer-events:none}
+</style></head>
+<body><div id="arte">
+ <div id="fundo"></div><div id="sombra"></div>
+ <img id="produto">
+ <div id="topo"><div id="titulo"></div><div id="sub"></div></div>
+ <div id="pilula"></div><div id="selo">Feito com IA</div>
+</div>
+<script>
+function montar(d){
+  const reel = d.formato === 'reel';
+  const R = document.documentElement.style;
+  const v = reel ? {w:1080,h:1920,topo:280,tt:124,st:66,pb:780,pw:'78%',ph:'560px',cb:690,cw:'86%',ct:38}
+                 : {w:1080,h:1350,topo:90,tt:118,st:64,pb:190,pw:'72%',ph:'520px',cb:56,cw:'88%',ct:38};
+  for (const k in v) R.setProperty('--'+k, typeof v[k]==='number' ? v[k]+'px' : v[k]);
+  document.getElementById('fundo').style.backgroundImage = 'url("'+d.fundo+'")';
+  const p = document.getElementById('produto');
+  if (d.produto) p.src = d.produto; else p.style.display='none';
+  const alvo = (d.destaque||'').toLowerCase();
+  document.getElementById('titulo').innerHTML = d.titulo.split(' ').map(w =>
+    w.toLowerCase().replace(/[.,!?:]/g,'') === alvo ? '<span class="d">'+w+'</span>' : w).join(' ');
+  document.getElementById('sub').textContent = d.sub || '';
+  document.getElementById('pilula').innerHTML = (d.cta||'').replace(/\n/g,'<br>');
+  if (d.ia) document.getElementById('selo').style.display='block';
+  // círculo "à mão" em volta da palavra destaque
+  const s = document.querySelector('#titulo .d');
+  if (s) {
+    const r = s.getBoundingClientRect(), a = document.getElementById('arte').getBoundingClientRect();
+    const w = r.width + 46, h = r.height * 0.86, x = r.left - a.left - 23, y = r.top - a.top + r.height*0.12;
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns,'svg');
+    svg.setAttribute('class','circ'); svg.setAttribute('width',w); svg.setAttribute('height',h);
+    svg.style.left = x+'px'; svg.style.top = y+'px';
+    const cx=w/2, cy=h/2, rx=w/2-4, ry=h/2-4;
+    // elipse irregular que passa um pouco do início (traço de caneta)
+    const pts=[]; for(let t=-0.35;t<=6.6;t+=0.08){const k=1+0.05*Math.sin(t*2.3);pts.push([cx+rx*k*Math.cos(t+3.3), cy+ry*k*Math.sin(t+3.3)+(t>6?(t-6)*6:0)]);}
+    const path=document.createElementNS(ns,'path');
+    path.setAttribute('d','M'+pts.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L'));
+    path.setAttribute('fill','none'); path.setAttribute('stroke','#F26B1D'); path.setAttribute('stroke-width','7');
+    path.setAttribute('stroke-linecap','round'); path.setAttribute('stroke-linejoin','round');
+    svg.appendChild(path); document.getElementById('arte').appendChild(svg);
+  }
+}
+</script></body></html>
