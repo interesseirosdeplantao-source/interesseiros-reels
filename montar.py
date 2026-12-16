@@ -169,7 +169,9 @@ def quadro_final(caminho):
 # ---------- dados ----------
 def baixar(url, destino, headers=None):
     import requests
-    r = requests.get(url, headers=headers or {"User-Agent": "Mozilla/5.0"}, timeout=60)
+    padrao = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+              "Accept": "image/avif,image/webp,image/*,*/*;q=0.8", "Referer": "https://www.magazineluiza.com.br/"}
+    r = requests.get(url, headers=headers or padrao, timeout=60)
     r.raise_for_status()
     Path(destino).write_bytes(r.content)
     return destino
@@ -238,7 +240,9 @@ def video_pixabay(busca, chave, destino, ja_usados):
     r = requests.get("https://pixabay.com/api/videos/", params={"key": chave, "q": busca, "video_type": "film",
                      "safesearch": "true", "per_page": 50, "min_height": 1080}, timeout=60)
     r.raise_for_status()
-    hits = [h for h in r.json().get("hits", []) if f"px{h['id']}" not in ja_usados and 4 <= h.get("duration", 0) <= 60]
+    bicho = "cat|kitten" if re.search(r"\bcat", busca) else "dog|puppy"
+    hits = [h for h in r.json().get("hits", []) if f"px{h['id']}" not in ja_usados and 4 <= h.get("duration", 0) <= 60
+            and re.search(bicho, h.get("tags", ""))]
     # prefere vídeo vertical; depois o 4K (dá para cortar em 9:16 sem perder nitidez)
     hits.sort(key=lambda h: (h["videos"]["medium"]["height"] <= h["videos"]["medium"]["width"], not h["videos"]["large"]["url"], random.random()))
     for h in hits:
@@ -317,13 +321,17 @@ def main():
         escolhidos = escolher(prods, set(), 1)
     else:
         prods = ler_catalogo(os.environ["CATALOGO_CSV"])
-        escolhidos = escolher(prods, set(reg["produtos"]), a.n)
+        escolhidos = escolher(prods, set(reg["produtos"]), a.n * 3)
     print(f"{len(escolhidos)} produtos escolhidos")
 
     pex_usados = set(reg["pexels"])
     with open(saida / "legendas.csv", "w", newline="", encoding="utf-8") as fcsv:
         wr = csv.writer(fcsv); wr.writerow(["arquivo", "legenda", "produto", "loja", "id", "credito_video"])
-        for i, p in enumerate(escolhidos, 1):
+        i = 0
+        for p in escolhidos:
+            if i >= a.n:
+                break
+            i += 1
             loja_txt = next((v for k, v in LOJA_TXT.items() if k in norm(p["loja"])), "na loja online")
             nome = nome_curto(p["nome"])
             arq = saida / f"reel-{i:02d}.mp4"
@@ -342,6 +350,7 @@ def main():
                 print("ok", arq.name, "|", p["gancho"], "|", nome)
             except Exception as e:
                 print("pulei", p.get("id"), e, file=sys.stderr)
+                i -= 1
     reg["pexels"] = sorted(pex_usados)
     if not a.teste:
         reg_path.write_text(json.dumps(reg, ensure_ascii=False, indent=1))
