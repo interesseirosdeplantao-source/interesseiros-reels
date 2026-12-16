@@ -86,7 +86,7 @@ def desenhar(itens, pasta):
             w, h = (1080, 1920) if d.get("formato") == "reel" else (1080, 1350)
             pg = b.new_page(viewport={"width": w, "height": h})
             pg.goto((RAIZ / "modelo.html").as_uri())
-            pg.evaluate("d => montar(d)", d)
+            pg.evaluate("async d => { await Promise.all([document.fonts.load('600 100px Oswald'), document.fonts.load('700 60px Caveat'), document.fonts.load('600 40px Poppins')]); await document.fonts.ready; montar(d); }", d)
             pg.wait_for_timeout(600)
             pg.locator("#arte").screenshot(path=str(pasta / nome))
             pg.close()
@@ -95,9 +95,9 @@ def desenhar(itens, pasta):
 
 
 TESTES_IA = [
-    ("ia-1-brinquedos.png", "a happy medium-size mixed-breed dog playing on the living-room rug with chew toys: a red rubber treat toy, a yellow and orange puzzle ball, an orange slow-feeder lick mat with kibble", {"titulo": "brinquedos que distraem o cão quando você sai", "destaque": "distraem", "sub": "adeus sofá roído 😅", "cta": "a gente seleciona os melhores:\nlink do grupo na bio 📲"}),
+    ("ia-1-brinquedos.png", "a happy Brazilian caramel mixed-breed dog (vira-lata caramelo) playing on the living-room rug with chew toys: a red rubber treat toy, a yellow and orange puzzle ball, an orange slow-feeder lick mat with kibble", {"titulo": "brinquedos que distraem o cão quando você sai", "destaque": "distraem", "sub": "adeus sofá roído 😅", "cta": "a gente seleciona os melhores:\nlink do grupo na bio 📲"}),
     ("ia-2-gato.png", "a relaxed tabby cat sitting on a cream armchair next to a sisal cat scratching post, a ceramic water fountain and a wand toy with feathers", {"titulo": "achados que todo gateiro ama", "destaque": "gateiro", "sub": "eu aprovei todos 😼", "cta": "gateiros, as ofertas estão no grupo:\nlink na bio 📲"}),
-    ("ia-3-reel-cama.png", "a golden retriever sleeping on an elegant grey orthopedic dog bed with a light blanket, next to the sofa", {"titulo": "parece caro, mas é da shopee", "destaque": "shopee", "sub": "cama de pet de rico 😏", "cta": "comenta QUERO que te envio\no link do grupo 💬", "formato": "reel"}),
+    ("ia-3-reel-cama.png", "a black and white mixed-breed street dog (vira-lata) sleeping on an elegant grey orthopedic dog bed with a light blanket, next to the sofa, the dog and bed in the vertical center of the frame, empty floor in the bottom third", {"titulo": "parece caro, mas é da shopee", "destaque": "shopee", "sub": "cama de pet de rico 😏", "cta": "comenta QUERO que te envio\no link do grupo 💬", "formato": "reel"}),
 ]
 
 TESTES = [
