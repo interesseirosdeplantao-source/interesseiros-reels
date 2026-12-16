@@ -14,29 +14,26 @@ function importarReels() {
   const props = PropertiesService.getScriptProperties();
   const jaImportados = JSON.parse(props.getProperty('REELS_IMPORTADOS') || '[]');
   const ignorar = jaImportados.concat(REELS_IGNORAR);
-  const resp = UrlFetchApp.fetch('https://api.github.com/repos/' + REELS_REPO + '/releases?per_page=10',
-    { muteHttpExceptions: true, headers: { Accept: 'application/vnd.github+json' } });
-  if (resp.getResponseCode() !== 200) throw new Error('GitHub respondeu ' + resp.getResponseCode());
-  const releases = JSON.parse(resp.getContentText()).filter(r => ignorar.indexOf(r.tag_name) < 0).reverse();
+  // lista de pacotes publicada no próprio repositório (não usa a API do GitHub, que bloqueia o Google por limite)
+  const lista = baixar_('https://raw.githubusercontent.com/' + REELS_REPO + '/main/pacotes.json?t=' + Date.now()).getDataAsString();
+  const releases = JSON.parse(lista).map(p => ({ tag_name: p.tag })).filter(r => ignorar.indexOf(r.tag_name) < 0);
   if (!releases.length) { Logger.log('Nada novo.'); return; }
 
   const pasta = pastaReels_();
   const aba = abaReels_();
   const inicio = Date.now();
   for (const rel of releases) {
-    const assets = {};
-    rel.assets.forEach(a => assets[a.name] = a);
-    if (!assets['legendas.csv']) continue;
-    const linhas = Utilities.parseCsv(baixarAsset_(assets['legendas.csv']).getDataAsString('UTF-8'));
+    const base = 'https://github.com/' + REELS_REPO + '/releases/download/' + rel.tag_name + '/';
+    const linhas = Utilities.parseCsv(baixar_(base + 'legendas.csv').getDataAsString('UTF-8'));
     const it = pasta.getFoldersByName(rel.tag_name);
     const sub = it.hasNext() ? it.next() : pasta.createFolder(rel.tag_name);
     let faltou = false;
     for (const l of linhas.slice(1)) {
       if (Date.now() - inicio > 5 * 60 * 1000) { Logger.log('Tempo quase no limite: continua na próxima rodada.'); return; }
       const [arquivo, legenda, produto, loja, id, credito] = l;
-      if (!assets[arquivo] || sub.getFilesByName(arquivo).hasNext()) continue;  // já importado
+      if (!arquivo || sub.getFilesByName(arquivo).hasNext()) continue;  // já importado
       try {
-        const f = sub.createFile(baixarAsset_(assets[arquivo]).setName(arquivo));
+        const f = sub.createFile(baixar_(base + arquivo).setName(arquivo));
         f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
         aba.appendRow([new Date(), rel.tag_name, arquivo, f.getUrl(), legenda, produto, loja, id, credito, 'pronto (falta música)']);
       } catch (e) {
@@ -51,17 +48,16 @@ function importarReels() {
   }
 }
 
-/** Baixa um arquivo do pacote pela API do GitHub, com 3 tentativas. */
-function baixarAsset_(asset) {
+/** Baixa um arquivo com até 4 tentativas. */
+function baixar_(url) {
   let ultimo;
-  for (let t = 0; t < 3; t++) {
+  for (let t = 0; t < 4; t++) {
     try {
-      const r = UrlFetchApp.fetch(asset.url, { muteHttpExceptions: true, followRedirects: true,
-        headers: { Accept: 'application/octet-stream' } });
+      const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
       if (r.getResponseCode() === 200) return r.getBlob();
-      ultimo = new Error('HTTP ' + r.getResponseCode());
+      ultimo = new Error('HTTP ' + r.getResponseCode() + ' em ' + url);
     } catch (e) { ultimo = e; }
-    Utilities.sleep(3000 * (t + 1));
+    Utilities.sleep(4000 * (t + 1));
   }
   throw ultimo;
 }
