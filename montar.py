@@ -30,17 +30,17 @@ TEMAS = [
     ("arranhador", ("", "Seu gato tá destruindo o sofá?", "", "cat scratching")),
     ("fonte", ("Ele bebe pouca água?", "Seu gato bebe pouca água?", "dog drinking water", "cat drinking water")),
     ("cama|caminha|almofada|colchonete", ("Ele merece dormir melhor", "Gato ama um cantinho só dele", "dog sleeping", "cat sleeping")),
-    ("comedouro|bebedouro|tigela|pote", ("A hora da comida aqui é festa", "A hora da comida aqui é sagrada", "dog eating", "cat eating")),
+    ("comedouro|bebedouro|tigela|pote", ("A hora da comida aqui é festa", "A hora da comida aqui é sagrada", "dog eating bowl", "cat eating bowl")),
     ("brinquedo|mordedor|bolinha|varinha|pelucia|kong", ("Pet entediado destrói a casa", "Gato entediado apronta", "dog playing toy", "cat playing")),
     ("petisco|snack|biscoito|bifinho|sache|dreamies", ("Ele faz essa cara pra ganhar petisco?", "Ele faz essa cara pra ganhar petisco?", "dog begging treat", "cat treat")),
-    ("racao", ("Ração boa sem pagar caro", "Ração boa sem pagar caro", "dog eating food", "cat eating food")),
-    ("areia|granulado", ("", "Caixinha sem cheiro existe", "", "cat")),
+    ("racao", ("Ração boa sem pagar caro", "Ração boa sem pagar caro", "dog eating bowl", "cat eating food bowl")),
+    ("areia|granulado", ("", "Caixinha sem cheiro existe", "", "cat home")),
     ("tapete higienico|tapete", ("Xixi fora do lugar?", "", "puppy", "")),
-    ("coleira|guia|peitoral", ("Passeio mais tranquilo", "", "dog walk leash", "")),
+    ("coleira|guia|peitoral", ("Passeio mais tranquilo", "", "dog walking leash", "")),
     ("transporte|mochila|capa protetora|cinto", ("Vai viajar com o pet?", "Vai viajar com o gato?", "dog car", "cat travel")),
     ("shampoo|banho|escova|pente|tosa", ("Banho de pet shop em casa", "Pelo bonito sem sair de casa", "dog bath", "cat brushing")),
 ]
-PADRAO = ("Achadinho pro seu cão", "Achadinho pro seu gato", "cute dog", "cute cat")
+PADRAO = ("Achadinho pro seu cão", "Achadinho pro seu gato", "cute puppy home", "cute kitten home")
 # remédios ficam fora dos Reels (evita parecer recomendação de saúde)
 EXCLUIR = re.compile(r"antipulga|carrapat|vermifug|bravecto|nexgard|simparic|seresto|drontal|remedio|comprimido|credeli|revolution", re.I)
 LOJA_TXT = {"magalu": "na Magalu", "magazine": "na Magalu", "shopee": "na Shopee", "mercado": "no Mercado Livre"}
@@ -204,7 +204,7 @@ def tema_do(nome):
 
 
 def escolher(prods, usados, n):
-    cand = [p for p in prods if p["id"] not in usados and not EXCLUIR.search(norm(p["nome"]))]
+    cand = [p for p in prods if p["id"] not in usados and not EXCLUIR.search(norm(p["nome"])) and "magalu" not in norm(p["loja"]) and "magazine" not in norm(p["loja"])]
     random.shuffle(cand)
     por_tema = {}
     for p in cand:
@@ -238,11 +238,12 @@ def video_pexels(busca, chave, destino, ja_usados):
 def video_pixabay(busca, chave, destino, ja_usados):
     import requests
     r = requests.get("https://pixabay.com/api/videos/", params={"key": chave, "q": busca, "video_type": "film",
-                     "safesearch": "true", "per_page": 50, "min_height": 1080}, timeout=60)
+                     "safesearch": "true", "order": "popular", "per_page": 50, "min_height": 1080}, timeout=60)
     r.raise_for_status()
-    bicho = "cat|kitten" if re.search(r"\bcat", busca) else "dog|puppy"
+    bicho = r"\b(cat|cats|kitten|kitty)\b" if re.search(r"\bcat", busca) else r"\b(dog|dogs|puppy)\b"
+    selvagem = re.compile(r"lion|tiger|leopard|cheetah|lynx|cougar|jaguar|panther|wild|safari|wolf|fox|coyote|zoo|prey", re.I)
     hits = [h for h in r.json().get("hits", []) if f"px{h['id']}" not in ja_usados and 4 <= h.get("duration", 0) <= 60
-            and re.search(bicho, h.get("tags", ""))]
+            and re.search(bicho, h.get("tags", "")) and not selvagem.search(h.get("tags", ""))]
     # prefere vídeo vertical; depois o 4K (dá para cortar em 9:16 sem perder nitidez)
     hits.sort(key=lambda h: (h["videos"]["medium"]["height"] <= h["videos"]["medium"]["width"], not h["videos"]["large"]["url"], random.random()))
     for h in hits:
