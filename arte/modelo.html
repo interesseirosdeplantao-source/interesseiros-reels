@@ -29,7 +29,7 @@ svg.circ{position:absolute;overflow:visible;pointer-events:none;z-index:2}
 function montar(d){
   const reel = d.formato === 'reel';
   const R = document.documentElement.style;
-  const v = reel ? {w:1080,h:1920,topo:280,tt:124,st:66,pb:780,pw:'78%',ph:'560px',cb:670,cw:'86%',ct:38}
+  const v = reel ? {w:1080,h:1920,topo:280,tt:124,st:66,pb:780,pw:'78%',ph:'560px',cb:610,cw:'86%',ct:38}
                  : {w:1080,h:1350,topo:90,tt:118,st:64,pb:190,pw:'72%',ph:'520px',cb:56,cw:'88%',ct:38};
   for (const k in v) R.setProperty('--'+k, typeof v[k]==='number' ? v[k]+'px' : v[k]);
   document.getElementById('fundo').style.backgroundImage = 'url("'+d.fundo+'")';
