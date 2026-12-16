@@ -1,0 +1,31 @@
+name: Arte da notícia do dia
+
+on:
+  schedule:
+    - cron: "0 15 * * *"   # todo dia, 12h de Brasília (o Apps Script prepara o texto às 11h30)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  arte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pillow
+      - name: Desenhar a arte
+        env:
+          NOTICIA_JSON_ID: 1aOBIey_Lt0jIZyNXYNwMGRSNR1EAbtS8
+        run: python noticia.py
+      - name: Guardar
+        run: |
+          git config user.name "robo-noticias"
+          git config user.email "robo-noticias@users.noreply.github.com"
+          git add noticias
+          git commit -m "Arte da notícia" || echo "nada novo"
+          git pull --rebase -q && git push
