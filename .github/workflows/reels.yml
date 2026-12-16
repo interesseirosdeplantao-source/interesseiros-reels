@@ -1,0 +1,47 @@
+name: Montar Reels do mês
+
+on:
+  schedule:
+    - cron: "0 15 20 * *"   # todo dia 20, 12h de Brasília (depois da exportação do catálogo no dia 18)
+  workflow_dispatch:
+    inputs:
+      quantidade:
+        description: "Quantos Reels montar"
+        default: "20"
+
+permissions:
+  contents: write
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar ffmpeg e bibliotecas
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q -r requirements.txt
+      - name: Montar os vídeos
+        env:
+          CATALOGO_CSV: ${{ secrets.CATALOGO_CSV }}
+          PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
+          PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+          QTD_REELS: ${{ github.event.inputs.quantidade || '20' }}
+        run: python montar.py --saida saida
+      - name: Publicar os vídeos como pacote do mês
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="reels-$(date -u +%Y-%m-%d-%H%M)"
+          gh release create "$TAG" saida/*.mp4 saida/legendas.csv --title "$TAG" --notes "Reels montados automaticamente. Vídeos de pets: Pixabay/Pexels (licença livre)."
+      - name: Guardar a lista de produtos já usados
+        run: |
+          git config user.name "robo-reels"
+          git config user.email "robo-reels@users.noreply.github.com"
+          git add usados.json
+          git commit -m "Produtos usados nos Reels" || echo "nada novo"
+          git push
