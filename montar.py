@@ -241,7 +241,7 @@ def video_pixabay(busca, chave, destino, ja_usados):
                      "safesearch": "true", "order": "popular", "per_page": 50, "min_height": 1080}, timeout=60)
     r.raise_for_status()
     bicho = r"\b(cat|cats|kitten|kitty)\b" if re.search(r"\bcat", busca) else r"\b(dog|dogs|puppy)\b"
-    selvagem = re.compile(r"lion|tiger|leopard|cheetah|lynx|cougar|jaguar|panther|wild|safari|wolf|fox|coyote|zoo|prey", re.I)
+    selvagem = re.compile(r"lion|tiger|leopard|cheetah|lynx|cougar|jaguar|panther|wild|safari|wolf|fox|coyote|zoo|prey|woman|man|girl|boy|people|person|human|child|kid|lady|owner|family|couple", re.I)
     hits = [h for h in r.json().get("hits", []) if f"px{h['id']}" not in ja_usados and 4 <= h.get("duration", 0) <= 60
             and re.search(bicho, h.get("tags", "")) and not selvagem.search(h.get("tags", ""))]
     # prefere vídeo vertical; depois o 4K (dá para cortar em 9:16 sem perder nitidez)
