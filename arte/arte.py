@@ -27,6 +27,28 @@ def foto_fundo(busca, destino, usados):
     return destino
 
 
+def cena_ia(prompt, destino, w, h):
+    """Gera a cena no Cloudflare Workers AI (FLUX.2 klein 4B, cota grátis diária)."""
+    import base64
+    url = f"https://api.cloudflare.com/client/v4/accounts/{os.environ['CF_ACCOUNT_ID']}/ai/run/@cf/black-forest-labs/flux-2-klein-4b"
+    cab = {"Authorization": "Bearer " + os.environ["CF_API_TOKEN"]}
+    campos = {"prompt": prompt, "width": str(w), "height": str(h)}
+    r = requests.post(url, headers=cab, files={k: (None, v) for k, v in campos.items()}, timeout=180)
+    if r.status_code >= 400:  # alguns modelos aceitam JSON em vez de formulário
+        r = requests.post(url, headers=cab, json={"prompt": prompt, "width": w, "height": h}, timeout=180)
+    if r.status_code >= 400:
+        raise RuntimeError(f"Cloudflare {r.status_code}: {r.text[:300]}")
+    if r.headers.get("content-type", "").startswith("image/"):
+        Path(destino).write_bytes(r.content); return destino
+    j = r.json(); img = (j.get("result") or {}).get("image") or j.get("image")
+    Path(destino).write_bytes(base64.b64decode(img)); return destino
+
+
+ESTILO = ("photorealistic lifestyle photograph, warm natural window light, cozy modern Brazilian apartment, soft beige, cream and warm wood tones, "
+          "soft rug, plants, shallow depth of field, the upper 35% of the frame is a calm uncluttered softly blurred wall or background with no objects, "
+          "subject in the lower-middle of the frame, no text, no letters, no logos, no watermark, no people, no hands")
+
+
 def produto_recortado(chave, destino, catalogo):
     from rembg import remove, new_session
     from PIL import Image
@@ -72,6 +94,12 @@ def desenhar(itens, pasta):
         b.close()
 
 
+TESTES_IA = [
+    ("ia-1-brinquedos.png", "a happy medium-size mixed-breed dog playing on the living-room rug with chew toys: a red rubber treat toy, a yellow and orange puzzle ball, an orange slow-feeder lick mat with kibble", {"titulo": "brinquedos que distraem o cão quando você sai", "destaque": "distraem", "sub": "adeus sofá roído 😅", "cta": "a gente seleciona os melhores:\nlink do grupo na bio 📲"}),
+    ("ia-2-gato.png", "a relaxed tabby cat sitting on a cream armchair next to a sisal cat scratching post, a ceramic water fountain and a wand toy with feathers", {"titulo": "achados que todo gateiro ama", "destaque": "gateiro", "sub": "eu aprovei todos 😼", "cta": "gateiros, as ofertas estão no grupo:\nlink na bio 📲"}),
+    ("ia-3-reel-cama.png", "a golden retriever sleeping on an elegant grey orthopedic dog bed with a light blanket, next to the sofa", {"titulo": "parece caro, mas é da shopee", "destaque": "shopee", "sub": "cama de pet de rico 😏", "cta": "comenta QUERO que te envio\no link do grupo 💬", "formato": "reel"}),
+]
+
 TESTES = [
     ("teste-1-brinquedos.png", "dog living room", r"brinquedo|mordedor|bolinha", {"titulo": "brinquedos que distraem o cão quando você sai", "destaque": "distraem", "sub": "adeus sofá roído 😅", "cta": "a gente seleciona os melhores:\nlink do grupo na bio 📲"}),
     ("teste-2-gato.png", "cat sofa home", r"arranhador|fonte|cama.*gat", {"titulo": "achados que todo gateiro ama", "destaque": "gateiro", "sub": "eu aprovei todos 😼", "cta": "gateiros, as ofertas estão no grupo:\nlink na bio 📲"}),
@@ -79,7 +107,22 @@ TESTES = [
 ]
 
 
+def main_ia():
+    itens = []
+    for nome, cena, d in TESTES_IA:
+        d = dict(d); reel = d.get("formato") == "reel"
+        try:
+            f = cena_ia(cena + ", " + ESTILO, TMP / (nome + ".jpg"), 1088 if not reel else 1080, 1360 if not reel else 1920)
+            d["fundo"] = Path(f).as_uri(); d["produto"] = ""; d["ia"] = True
+            itens.append((nome, d))
+        except Exception as e:
+            print("pulei", nome, e, file=sys.stderr)
+    desenhar(itens, RAIZ / "testes")
+
+
 def main():
+    if os.environ.get("CF_API_TOKEN"):
+        return main_ia()
     cat = catalogo(); usados = set(); itens = []
     for nome, busca, chave, d in TESTES:
         try:

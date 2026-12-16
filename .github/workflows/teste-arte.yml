@@ -24,6 +24,8 @@ jobs:
         env:
           PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
           CATALOGO_CSV: ${{ secrets.CATALOGO_CSV }}
+          CF_ACCOUNT_ID: 9574671cf98c405c84673745f9cdbf07
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
         run: python arte/arte.py
       - name: Guardar
         run: |
