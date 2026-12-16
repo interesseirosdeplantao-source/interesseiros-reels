@@ -35,7 +35,7 @@ function importarReels() {
       try {
         const f = sub.createFile(baixar_(base + arquivo).setName(arquivo));
         f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        aba.appendRow([new Date(), rel.tag_name, arquivo, f.getUrl(), legenda, produto, loja, id, credito, 'pronto (falta música)']);
+        aba.appendRow([new Date(), rel.tag_name, arquivo, f.getUrl(), legenda, produto, loja, id, credito, l[6] === 'sim' ? 'pronto (falta música; marcar "feito com IA")' : 'pronto (falta música)']);
       } catch (e) {
         faltou = true;
         Logger.log('Falhou ' + arquivo + ': ' + e.message + ' (tenta de novo na próxima rodada)');

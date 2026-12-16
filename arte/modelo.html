@@ -39,7 +39,7 @@ function montar(d){
   document.getElementById('titulo').innerHTML = d.titulo.split(' ').map(w =>
     w.toLowerCase().replace(/[.,!?:]/g,'') === alvo ? '<span class="d">'+w+'</span>' : w).join(' ');
   document.getElementById('sub').textContent = d.sub || '';
-  document.getElementById('pilula').innerHTML = (d.cta||'').replace(/\n/g,'<br>');
+  const pl = document.getElementById('pilula'); pl.innerHTML = (d.cta||'').replace(/\n/g,'<br>'); if (!d.cta) pl.style.display='none';
   if (d.ia) document.getElementById('selo').style.display='block';
   // círculo "à mão" em volta da palavra destaque
   const s = document.querySelector('#titulo .d');

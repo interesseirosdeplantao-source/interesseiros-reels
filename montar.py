@@ -4,7 +4,8 @@
 Fluxo: lê o catálogo exportado do DivulgaLinks (CSV público da planilha),
 escolhe produtos que ainda não viraram Reels, busca um vídeo de pet no Pexels
 (licença livre para uso comercial) e monta 3 cenas:
-  1) vídeo do pet + gancho grande (0 a 3,2 s)
+  1) abertura: cena de IA (Cloudflare) no modelo novo de arte, com zoom lento;
+     sem CF_API_TOKEN (ou se a IA falhar), vídeo do pet do Pixabay + gancho grande (0 a 3,2 s)
   2) foto do produto com zoom lento + "Achado do dia" + loja (3,2 a 7,4 s)
   3) chamada "Comenta QUERO" com a marca (7,4 a 9,4 s)
 Os vídeos saem sem música: a música da biblioteca entra no Metricool.
@@ -41,6 +42,39 @@ TEMAS = [
     ("transporte|mochila|capa protetora|cinto", ("Vai viajar com o pet?", "Vai viajar com o gato?", "dog car", "cat travel")),
     ("shampoo|banho|escova|pente|tosa", ("Banho de pet shop em casa", "Pelo bonito sem sair de casa", "dog bath", "cat brushing")),
 ]
+# modelo novo (abertura com IA): tema -> (título, palavra do círculo, frase cursiva)
+TITULOS = {
+    "arranhador": ("salve o seu sofá", "sofá", "o gato arranha onde pode 😼"),
+    "fonte": ("ele bebe pouca água?", "água", "3 achados que ajudam ✨"),
+    "cama": ("cama de pet de rico", "rico", "sem pagar caro 😏"),
+    "comedouro": ("a hora da comida é sagrada", "sagrada", "3 achados pra ela 🍽️"),
+    "brinquedo": ("brinquedos que distraem quando você sai", "distraem", "adeus sofá roído 😅"),
+    "petisco": ("ele faz essa cara pra ganhar petisco", "petisco", "e a gente sempre cede 🙈"),
+    "racao": ("ração boa sem pagar caro", "caro", "olha esses achados 👀"),
+    "areia": ("caixinha sem cheiro existe", "existe", "gateiros, confiem 😼"),
+    "tapete higienico": ("xixi fora do lugar?", "xixi", "3 achados que salvam 🙏"),
+    "coleira": ("passeio mais tranquilo", "tranquilo", "achados pro passeio 🐾"),
+    "transporte": ("vai viajar com o pet?", "viajar", "leva junto com conforto 🧳"),
+    "shampoo": ("banho de pet shop em casa", "casa", "e cheirosinho 🛁"),
+    "geral": ("achadinhos que a gente garimpou", "achadinhos", "3 achados do dia 🐾"),
+}
+CAO_IA = "a happy Brazilian caramel mixed-breed dog (vira-lata caramelo)"
+GATO_IA = "a relaxed tabby cat"
+CENAS = {  # {pet} vira o cão ou o gato
+    "arranhador": "{pet} stretching next to a tall sisal cat scratching post beside a cream sofa",
+    "fonte": "{pet} drinking from a modern ceramic pet water fountain on the kitchen floor",
+    "cama": "{pet} sleeping on an elegant grey orthopedic pet bed with a light blanket next to the sofa",
+    "comedouro": "{pet} looking excitedly at a raised ceramic food bowl with kibble on the kitchen floor",
+    "brinquedo": "{pet} playing on the living-room rug with colorful chew toys and a puzzle ball",
+    "petisco": "{pet} sitting politely with big begging eyes looking up at a small jar of treats on a coffee table",
+    "racao": "{pet} sitting next to a big bag of pet food and a full bowl of kibble in the kitchen",
+    "areia": "{pet} sitting next to a clean modern covered litter box in a bright laundry room",
+    "tapete higienico": "{pet} (a puppy) sitting proudly next to a clean white pee pad on the floor of a bright apartment",
+    "coleira": "{pet} wearing a colorful harness and leash, waiting happily by the apartment front door",
+    "transporte": "{pet} resting inside an open pet travel carrier next to a small suitcase",
+    "shampoo": "{pet} wrapped in a soft towel after a bath, fluffy and clean, in a bright bathroom",
+    "geral": "{pet} relaxing on a soft rug surrounded by a few new pet accessories",
+}
 PADRAO = ("Achadinho pro seu cão", "Achadinho pro seu gato", "cute puppy home", "cute kitten home")
 # remédios ficam fora dos Reels (evita parecer recomendação de saúde)
 EXCLUIR = re.compile(r"antipulga|carrapat|vermifug|bravecto|nexgard|simparic|seresto|drontal|remedio|comprimido|credeli|revolution", re.I)
@@ -204,6 +238,11 @@ def tema_do(nome):
     return "geral", PADRAO[0 if especie == "cao" else 1], PADRAO[2 if especie == "cao" else 3]
 
 
+def especie_da_busca(busca):
+    """Espécie do bicho que aparece no vídeo/cena (vale para a hashtag e para a IA)."""
+    return "gato" if re.search(r"\b(cat|kitten)", busca or "") else "cao"
+
+
 def escolher(prods, usados, n):
     """Devolve n grupos de 3 produtos, de preferência do mesmo tema."""
     cand = [p for p in prods if p["id"] not in usados and not EXCLUIR.search(norm(p["nome"])) and "magalu" not in norm(p["loja"]) and "magazine" not in norm(p["loja"])]
@@ -234,7 +273,7 @@ def escolher(prods, usados, n):
                                 ("3 achadinhos pro seu cão", "cute puppy home") if cao and not gato else \
                                 ("3 achadinhos pet do dia", random.choice(["cute puppy home", "cute kitten home"]))
                 for p in g:
-                    p["gancho"], p["busca"] = gancho, busca
+                    p["gancho"], p["busca"], p["tema"] = gancho, busca, "geral"
                 grupos.append(g)
             break
     return grupos
@@ -281,6 +320,23 @@ def video_pixabay(busca, chave, destino, ja_usados):
     raise RuntimeError("sem vídeo para " + busca)
 
 
+def abertura_ia(tema, busca, destino, tmp):
+    """Cena de IA + título no modelo novo (arte/modelo.html), formato 1080x1920."""
+    sys.path.insert(0, str(RAIZ / "arte"))
+    import arte
+    especie = especie_da_busca(busca)
+    pet = GATO_IA if especie == "gato" else CAO_IA
+    cena = CENAS.get(tema, CENAS["geral"]).format(pet=pet)
+    extra = (", wide shot from a distance, the main subject is placed in the lower-middle of the frame, "
+             "the upper 40% of the frame is a calm softly blurred wall")
+    fundo = arte.cena_ia(cena + extra + ", " + arte.ESTILO, tmp / "cena.jpg", 1080, 1920)
+    titulo, destaque, sub = TITULOS.get(tema, TITULOS["geral"])
+    d = {"titulo": titulo, "destaque": destaque, "sub": sub, "cta": "", "formato": "reel",
+         "fundo": Path(fundo).as_uri(), "produto": "", "ia": True}
+    arte.desenhar([(Path(destino).name, d)], Path(destino).parent)
+    return destino
+
+
 def brilho(arq):
     """Brilho médio (0 a 255) de um quadro do meio do vídeo."""
     out = subprocess.run(["ffmpeg", "-v", "error", "-ss", "2", "-i", str(arq), "-frames:v", "1", "-vf", "scale=1:1,format=gray",
@@ -299,12 +355,12 @@ def ffmpeg(args):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + args, check=True)
 
 
-def montar_reel(clipe, inicio, itens, gancho, saida, tmp):
-    """itens = lista de (foto, nome, loja_txt)."""
+def montar_reel(clipe, inicio, itens, gancho, saida, tmp, abertura=None):
+    """itens = lista de (foto, nome, loja_txt). abertura = PNG da cena de IA (no lugar do vídeo + gancho)."""
     tmp.mkdir(parents=True, exist_ok=True)
     camada_gancho(gancho, tmp / "g.png")
     quadro_final(tmp / "f.jpg")
-    entradas = ["-i", str(clipe), "-loop", "1", "-i", str(tmp / "g.png")]
+    entradas = (["-loop", "1", "-i", str(abertura)] if abertura else ["-i", str(clipe)]) + ["-loop", "1", "-i", str(tmp / "g.png")]
     for k, (foto, nome, loja_txt) in enumerate(itens, 1):
         cartao_produto(foto, tmp / f"c{k}.jpg")
         camada_produto(nome, loja_txt, tmp / f"p{k}.png", k, len(itens))
@@ -312,9 +368,13 @@ def montar_reel(clipe, inicio, itens, gancho, saida, tmp):
     ifinal = 2 + 2 * len(itens)
     entradas += ["-loop", "1", "-i", str(tmp / "f.jpg"), "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
     nprod = int((TP + XF) * FPS)
-    f = [f"[0:v]trim=start={inicio}:duration={T1 + XF},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,"
-         f"crop={W}:{H},fps={FPS},format=yuv420p[v0]",
-         "[v0][1:v]overlay=0:0:enable='gte(t,0.15)'[s0]"]
+    if abertura:  # cena parada com zoom lento (movimento) e o título já desenhado
+        f = [f"[0:v]scale={int(W*1.25)}:-1,zoompan=z='min(zoom+0.0004,1.04)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+             f"d={int((T1 + XF) * FPS)}:s={W}x{H}:fps={FPS},format=yuv420p[s0]"]
+    else:
+        f = [f"[0:v]trim=start={inicio}:duration={T1 + XF},setpts=PTS-STARTPTS,scale={W}:{H}:force_original_aspect_ratio=increase,"
+             f"crop={W}:{H},fps={FPS},format=yuv420p[v0]",
+             "[v0][1:v]overlay=0:0:enable='gte(t,0.15)'[s0]"]
     for k in range(1, len(itens) + 1):
         c, pcam = 2 * k, 2 * k + 1
         f.append(f"[{c}:v]scale={int(W*1.25)}:-1,zoompan=z='min(zoom+0.0012,1.10)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
@@ -333,7 +393,7 @@ def montar_reel(clipe, inicio, itens, gancho, saida, tmp):
 
 def legenda(grupo, lojas):
     itens = "\n".join(f"• {nome_curto(p['nome'], 60)} ({l.split(' ', 1)[1]})" for p, l in zip(grupo, lojas))
-    especie = "gatos" if "gato" in norm(grupo[0]["gancho"] + " ".join(p["nome"] for p in grupo)) else "cachorro"
+    especie = "gatos" if especie_da_busca(grupo[0].get("busca")) == "gato" else "cachorro"
     return (f"#publi | {grupo[0]['gancho']} 🐾\n{itens}\n"
             f"O preço do dia a gente manda no grupo.\n💬 Comenta QUERO que te envio o link do grupo\n"
             f"#interesseirosdeplantao #achadinhospet #promocaopet #{especie} #ofertapet")
@@ -369,7 +429,7 @@ def main():
 
     pex_usados = set(reg["pexels"])
     with open(saida / "legendas.csv", "w", newline="", encoding="utf-8") as fcsv:
-        wr = csv.writer(fcsv); wr.writerow(["arquivo", "legenda", "produto", "loja", "id", "credito_video"])
+        wr = csv.writer(fcsv); wr.writerow(["arquivo", "legenda", "produto", "loja", "id", "credito_video", "feito_com_ia"])
         i = 0
         for grupo in grupos:
             if i >= a.n:
@@ -388,18 +448,30 @@ def main():
                 if len(ok) < POR_REEL:
                     raise RuntimeError("menos de 3 fotos")
                 lojas = [next((v for k, v in LOJA_TXT.items() if k in norm(p["loja"])), "na loja online") for p, _ in ok]
-                if a.teste:
-                    clipe, credito = tmp / "clip.mp4", "teste"
-                else:
-                    v, banco = video_pet(grupo[0]["busca"], tmp / f"clip{i}.mp4", pex_usados)
-                    clipe, credito = tmp / f"clip{i}.mp4", f"{v['user']['name']} ({banco})"
-                d = duracao(clipe)
-                inicio = round(random.uniform(0, max(0, d - T1 - XF - 0.5)), 2)
+                abertura, ia = None, False
+                if os.environ.get("CF_API_TOKEN") and not os.environ.get("SEM_IA"):
+                    try:
+                        (tmp / f"r{i}").mkdir(parents=True, exist_ok=True)
+                        abertura = abertura_ia(grupo[0].get("tema", "geral"), grupo[0]["busca"], tmp / f"r{i}" / "abertura.png", tmp / f"r{i}")
+                        ia = True
+                        t = TITULOS.get(grupo[0].get("tema", "geral"), TITULOS["geral"])[0]
+                        grupo[0]["gancho"] = t[0].upper() + t[1:]
+                    except Exception as e:
+                        print("IA falhou, uso vídeo do Pixabay:", e, file=sys.stderr)
+                clipe, credito, inicio = None, "cena feita com IA (Cloudflare)", 0
+                if not abertura:
+                    if a.teste:
+                        clipe, credito = tmp / "clip.mp4", "teste"
+                    else:
+                        v, banco = video_pet(grupo[0]["busca"], tmp / f"clip{i}.mp4", pex_usados)
+                        clipe, credito = tmp / f"clip{i}.mp4", f"{v['user']['name']} ({banco})"
+                    d = duracao(clipe)
+                    inicio = round(random.uniform(0, max(0, d - T1 - XF - 0.5)), 2)
                 itens = [(foto, nome_curto(p["nome"]), l) for (p, foto), l in zip(ok, lojas)]
-                montar_reel(clipe, inicio, itens, grupo[0]["gancho"], arq, tmp / f"r{i}")
+                montar_reel(clipe, inicio, itens, grupo[0]["gancho"], arq, tmp / f"r{i}", abertura)
                 ps = [p for p, _ in ok]
                 wr.writerow([arq.name, legenda(ps, lojas), " | ".join(p["nome"] for p in ps), " | ".join(p["loja"] for p in ps),
-                             " | ".join(p["id"] for p in ps), credito])
+                             " | ".join(p["id"] for p in ps), credito, "sim" if ia else "não"])
                 reg["produtos"] += [p["id"] for p in ps]
                 i += 1
                 print("ok", arq.name, "|", grupo[0]["gancho"], "|", " / ".join(nome_curto(p["nome"], 30) for p in ps))

@@ -23,13 +23,16 @@ jobs:
           python-version: "3.12"
       - name: Instalar ffmpeg e bibliotecas
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
           pip install -q -r requirements.txt
+          python -m playwright install --with-deps chromium
       - name: Montar os vídeos
         env:
           CATALOGO_CSV: ${{ secrets.CATALOGO_CSV }}
           PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
           PEXELS_KEY: ${{ secrets.PEXELS_KEY }}
+          CF_ACCOUNT_ID: 9574671cf98c405c84673745f9cdbf07
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           QTD_REELS: ${{ github.event.inputs.quantidade || '20' }}
         run: python montar.py --saida saida
       - name: Publicar os vídeos como pacote do mês
@@ -37,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="reels-$(date -u +%Y-%m-%d-%H%M)"
-          gh release create "$TAG" saida/*.mp4 saida/legendas.csv --title "$TAG" --notes "Reels montados automaticamente. Vídeos de pets: Pixabay/Pexels (licença livre)."
+          gh release create "$TAG" saida/*.mp4 saida/legendas.csv --title "$TAG" --notes "Reels montados automaticamente. Abertura feita com IA (Cloudflare) ou vídeo do Pixabay/Pexels (licença livre)."
           python -c "import json,os;p=json.load(open('pacotes.json')) if os.path.exists('pacotes.json') else [];p.append({'tag':'$TAG'});json.dump(p[-24:],open('pacotes.json','w'),indent=1)"
       - name: Guardar a lista de produtos já usados
         run: |
