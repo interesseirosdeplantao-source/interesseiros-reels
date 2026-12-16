@@ -228,8 +228,13 @@ def escolher(prods, usados, n):
                 por_tema[t] = []
             while len(grupos) < n and len(resto) >= POR_REEL:
                 g = [resto.pop() for _ in range(min(POR_REEL + 1, len(resto)))]
-                for p in g[1:]:
-                    p["gancho"], p["busca"] = g[0]["gancho"], g[0]["busca"]
+                txt = norm(" ".join(p["nome"] for p in g))
+                gato, cao = bool(re.search(r"\bgat|felin", txt)), bool(re.search(r"\bcao|\bcaes|cachorr|canin", txt))
+                gancho, busca = ("3 achadinhos pro seu gato", "cute kitten home") if gato and not cao else \
+                                ("3 achadinhos pro seu cão", "cute puppy home") if cao and not gato else \
+                                ("3 achadinhos pet do dia", random.choice(["cute puppy home", "cute kitten home"]))
+                for p in g:
+                    p["gancho"], p["busca"] = gancho, busca
                 grupos.append(g)
             break
     return grupos
@@ -261,7 +266,7 @@ def video_pixabay(busca, chave, destino, ja_usados):
     outro = r"\b(dog|dogs|puppy)\b" if "cat" in bicho else r"\b(cat|cats|kitten)\b"
     selvagem = re.compile(r"lion|tiger|leopard|cheetah|lynx|cougar|jaguar|panther|wild|safari|wolf|fox|coyote|zoo|prey|woman|man|girl|boy|people|person|human|child|kid|lady|owner|family|couple", re.I)
     hits = [h for h in r.json().get("hits", []) if f"px{h['id']}" not in ja_usados and 4 <= h.get("duration", 0) <= 60
-            and re.search(bicho, h.get("tags", "")) and not selvagem.search(h.get("tags", ""))
+            and re.search(bicho, ",".join(h.get("tags", "").split(",")[:3])) and not selvagem.search(h.get("tags", ""))
             and not re.search(outro, h.get("tags", ""))]
     # prefere vídeo vertical; depois o 4K (dá para cortar em 9:16 sem perder nitidez)
     hits.sort(key=lambda h: (h["videos"]["medium"]["height"] <= h["videos"]["medium"]["width"], not h["videos"]["large"]["url"], random.random()))
