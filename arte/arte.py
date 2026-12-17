@@ -46,7 +46,7 @@ def cena_ia(prompt, destino, w, h):
 
 ESTILO = ("photorealistic lifestyle photograph, warm natural window light, cozy modern Brazilian apartment, soft beige, cream and warm wood tones, "
           "soft rug, plants, shallow depth of field, the upper 35% of the frame is a calm uncluttered softly blurred wall or background with no objects, "
-          "subject in the lower-middle of the frame, no text, no letters, no logos, no watermark, no people, no hands")
+          "subject in the lower-middle of the frame, exactly one of each animal, natural anatomically correct body with normal proportions, slim healthy weight, whole body clearly visible and not cut off, four legs, no extra or missing limbs, no duplicated or stretched body, no mirrored halves, no text, no letters, no logos, no watermark, no people, no hands")
 
 
 def produto_recortado(chave, destino, catalogo):

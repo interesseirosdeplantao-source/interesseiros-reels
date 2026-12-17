@@ -3,7 +3,7 @@
 
 Capa: cena de IA (Cloudflare) + título condensado + círculo + cursiva + pílula + selo "Feito com IA".
 Slides 2 a 4: os 3 produtos do tema (foto, loja, "Preço do dia no grupo"), sem preço.
-Os temas giram uma vez por semana (lista da Mariana). Saída: posts/AAAA-MM-DD/ + posts/indice.json.
+Os temas giram uma vez por semana (lista da Mariana). Nunca abreviar Mercado Livre como "ML". Saída: posts/AAAA-MM-DD/ + posts/indice.json.
 O Apps Script PostsTema.gs leva o carrossel para o Drive e para a fila (quinta a sábado, 20h).
 
 Uso: python posts.py            (CATALOGO_CSV, CF_API_TOKEN, CF_ACCOUNT_ID no ambiente)
@@ -104,8 +104,8 @@ def main():
         sys.exit(f"tema {tema['id']}: menos de 3 produtos com foto")
 
     shopee = "shopee" in montar.norm(ok[0][0]["loja"])
-    titulo = tema["titulo"].format(loja="da shopee" if shopee else "do ML")
-    destaque = tema["destaque"].format(destaque="shopee" if shopee else "ML")
+    titulo = tema["titulo"].format(loja="da shopee" if shopee else "do mercado livre")
+    destaque = tema["destaque"].format(destaque="shopee" if shopee else "mercado")
     extra = ", the upper 40% of the frame is a calm softly blurred wall, subject in the lower half"
     if a.teste:
         Image.new("RGB", (1088, 1360), (190, 160, 130)).save(tmp / "cena.jpg"); fundo = tmp / "cena.jpg"
