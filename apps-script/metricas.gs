@@ -34,6 +34,12 @@ function metricasSemana() {
     url = (j.paging && j.paging.next && ultimo && new Date(ultimo.timestamp).getTime() >= lim) ? j.paging.next : null;
   }
 
+  // confere uma vez se o token pode ler as métricas (precisa da permissão instagram_manage_insights)
+  if (posts.length) {
+    const r = UrlFetchApp.fetch(MT_GRAPH + '/' + posts[0].id + '/insights?metric=reach&access_token=' + encodeURIComponent(tk), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) mtLog_('SEM ACESSO ÀS MÉTRICAS (token sem instagram_manage_insights?): ' + r.getContentText().slice(0, 300));
+  }
+
   const atuais = sh.getLastRow() > 1 ? sh.getRange(2, 15, sh.getLastRow() - 1, 1).getDisplayValues().flat() : [];
   const agora = Utilities.formatDate(new Date(), MT_TZ, 'dd/MM/yyyy HH:mm');
   posts.forEach(m => {
