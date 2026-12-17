@@ -42,27 +42,44 @@ function metricasSemana() {
 
   const atuais = sh.getLastRow() > 1 ? sh.getRange(2, 15, sh.getLastRow() - 1, 1).getDisplayValues().flat() : [];
   const agora = Utilities.formatDate(new Date(), MT_TZ, 'dd/MM/yyyy HH:mm');
-  posts.forEach(m => {
-    const tipo = m.media_product_type === 'REELS' ? 'reels' : (m.media_type === 'CAROUSEL_ALBUM' ? 'carrossel' : (m.media_product_type === 'STORY' ? 'story' : 'feed'));
-    const ins = {};
-    ['reach', 'views', 'shares', 'saved', 'profile_visits', 'follows'].forEach(k => {   // um por vez: alguns tipos não têm todas
-      const j = mtGet_(MT_GRAPH + '/' + m.id + '/insights?metric=' + k + '&access_token=' + encodeURIComponent(tk), true);
-      const d = j && j.data && j.data[0];
-      ins[k] = d ? (d.values ? d.values[0].value : (d.total_value ? d.total_value.value : '')) : '';
+  const inicio = Date.now();
+  const tq = '&access_token=' + encodeURIComponent(tk);
+  // de 15 em 15 posts, todas as chamadas em paralelo (fetchAll), para caber nos 6 min do Apps Script
+  for (let b = 0; b < posts.length && Date.now() - inicio < 270000; b += 15) {
+    const lote = posts.slice(b, b + 15);
+    const tipos = lote.map(m => m.media_product_type === 'REELS' ? 'reels' : (m.media_type === 'CAROUSEL_ALBUM' ? 'carrossel' : (m.media_product_type === 'STORY' ? 'story' : 'feed')));
+    const pedidos = [];
+    lote.forEach((m, i) => {
+      const met = tipos[i] === 'reels' ? 'reach,views,shares,saved' : 'reach,views,shares,saved,profile_visits,follows';
+      pedidos.push({ url: MT_GRAPH + '/' + m.id + '/insights?metric=' + met + tq, muteHttpExceptions: true });
+      pedidos.push({ url: MT_GRAPH + '/' + m.id + '/comments?fields=text&limit=100' + tq, muteHttpExceptions: true });
     });
-    let quero = 0;
-    if (m.comments_count) {
-      const c = mtGet_(MT_GRAPH + '/' + m.id + '/comments?fields=text&limit=100&access_token=' + encodeURIComponent(tk), true);
-      quero = ((c && c.data) || []).filter(x => /quero/i.test(x.text || '')).length;
-    }
-    const taxa = ins.reach ? ((Number(ins.shares || 0) + Number(ins.saved || 0)) / Number(ins.reach)) : '';
-    const linha = [Utilities.formatDate(new Date(m.timestamp), MT_TZ, 'dd/MM/yyyy HH:mm'), tipo, String(m.caption || '').slice(0, 60),
-      ins.reach, ins.views, ins.shares, ins.saved, m.like_count || 0, m.comments_count || 0, quero, ins.profile_visits, ins.follows,
-      taxa === '' ? '' : Math.round(taxa * 1000) / 10 + '%', m.permalink, "'" + m.id, agora];
-    const i = atuais.indexOf(String(m.id));
-    if (i >= 0) sh.getRange(i + 2, 1, 1, linha.length).setValues([linha]);
-    else { sh.appendRow(linha); atuais.push(String(m.id)); }
-  });
+    const resp = UrlFetchApp.fetchAll(pedidos);
+    const linhas = [];
+    lote.forEach((m, i) => {
+      const ins = {};
+      try {
+        const r = resp[2 * i];
+        if (r.getResponseCode() === 200) JSON.parse(r.getContentText()).data.forEach(d => {
+          ins[d.name] = d.values ? d.values[0].value : (d.total_value ? d.total_value.value : '');
+        });
+        else if (b === 0 && i === 0) mtLog_('insights ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+      } catch (e) { }
+      let quero = 0;
+      try { const c = resp[2 * i + 1]; if (c.getResponseCode() === 200) quero = (JSON.parse(c.getContentText()).data || []).filter(x => /quero/i.test(x.text || '')).length; } catch (e) { }
+      const v = k => (ins[k] === undefined ? '' : ins[k]);
+      const taxa = ins.reach ? ((Number(ins.shares || 0) + Number(ins.saved || 0)) / Number(ins.reach)) : '';
+      linhas.push([m, [Utilities.formatDate(new Date(m.timestamp), MT_TZ, 'dd/MM/yyyy HH:mm'), tipos[i], String(m.caption || '').slice(0, 60),
+        v('reach'), v('views'), v('shares'), v('saved'), m.like_count || 0, m.comments_count || 0, quero, v('profile_visits'), v('follows'),
+        taxa === '' ? '' : Math.round(taxa * 1000) / 10 + '%', m.permalink, "'" + m.id, agora]]);
+    });
+    linhas.forEach(([m, linha]) => {
+      const i = atuais.indexOf(String(m.id));
+      if (i >= 0) sh.getRange(i + 2, 1, 1, linha.length).setValues([linha]);
+      else { sh.appendRow(linha); atuais.push(String(m.id)); }
+    });
+    SpreadsheetApp.flush();
+  }
   if (sh.getLastRow() > 2) sh.getRange(2, 1, sh.getLastRow() - 1, MT_CAB.length).sort({ column: 1, ascending: false });
 
   portao_(ss, sh, tk, ig);
