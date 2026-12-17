@@ -44,17 +44,22 @@ function metricasSemana() {
   const agora = Utilities.formatDate(new Date(), MT_TZ, 'dd/MM/yyyy HH:mm');
   const inicio = Date.now();
   const tq = '&access_token=' + encodeURIComponent(tk);
-  // de 15 em 15 posts, todas as chamadas em paralelo (fetchAll), para caber nos 6 min do Apps Script
-  for (let b = 0; b < posts.length && Date.now() - inicio < 270000; b += 15) {
-    const lote = posts.slice(b, b + 15);
+  // de 5 em 5 posts, chamadas em paralelo (fetchAll) com pausa entre os lotes: cabe nos 6 min e respeita o limite da Meta
+  for (let b = 0; b < posts.length && Date.now() - inicio < 270000; b += 5) {
+    if (b) Utilities.sleep(1200);
+    const lote = posts.slice(b, b + 5);
     const tipos = lote.map(m => m.media_product_type === 'REELS' ? 'reels' : (m.media_type === 'CAROUSEL_ALBUM' ? 'carrossel' : (m.media_product_type === 'STORY' ? 'story' : 'feed')));
     const pedidos = [];
     lote.forEach((m, i) => {
       const met = tipos[i] === 'reels' ? 'reach,views,shares,saved' : 'reach,views,shares,saved,profile_visits,follows';
       pedidos.push({ url: MT_GRAPH + '/' + m.id + '/insights?metric=' + met + tq, muteHttpExceptions: true });
-      pedidos.push({ url: MT_GRAPH + '/' + m.id + '/comments?fields=text&limit=100' + tq, muteHttpExceptions: true });
+      pedidos.push({ url: m.comments_count ? MT_GRAPH + '/' + m.id + '/comments?fields=text&limit=100' + tq : null, muteHttpExceptions: true });
     });
-    const resp = UrlFetchApp.fetchAll(pedidos);
+    const reais = pedidos.filter(x => x.url);
+    let r0;
+    try { r0 = UrlFetchApp.fetchAll(reais); } catch (e) { Utilities.sleep(8000); r0 = UrlFetchApp.fetchAll(reais); }
+    let k = 0;
+    const resp = pedidos.map(x => x.url ? r0[k++] : null);
     const linhas = [];
     lote.forEach((m, i) => {
       const ins = {};
@@ -66,7 +71,7 @@ function metricasSemana() {
         else if (b === 0 && i === 0) mtLog_('insights ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
       } catch (e) { }
       let quero = 0;
-      try { const c = resp[2 * i + 1]; if (c.getResponseCode() === 200) quero = (JSON.parse(c.getContentText()).data || []).filter(x => /quero/i.test(x.text || '')).length; } catch (e) { }
+      try { const c = resp[2 * i + 1]; if (c && c.getResponseCode() === 200) quero = (JSON.parse(c.getContentText()).data || []).filter(x => /quero/i.test(x.text || '')).length; } catch (e) { }
       const v = k => (ins[k] === undefined ? '' : ins[k]);
       const taxa = ins.reach ? ((Number(ins.shares || 0) + Number(ins.saved || 0)) / Number(ins.reach)) : '';
       linhas.push([m, [Utilities.formatDate(new Date(m.timestamp), MT_TZ, 'dd/MM/yyyy HH:mm'), tipos[i], String(m.caption || '').slice(0, 60),
