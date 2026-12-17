@@ -42,22 +42,61 @@ TEMAS = [
     ("transporte|mochila|capa protetora|cinto", ("Vai viajar com o pet?", "Vai viajar com o gato?", "dog car", "cat travel")),
     ("shampoo|banho|escova|pente|tosa", ("Banho de pet shop em casa", "Pelo bonito sem sair de casa", "dog bath", "cat brushing")),
 ]
-# modelo novo (abertura com IA): tema -> (título, palavra do círculo, frase cursiva)
+# modelo novo (abertura com IA): tema -> 3 versões de (título, palavra do círculo, frase cursiva).
+# As versões A, B e C se alternam dentro de cada leva; a coluna "versao_gancho" do legendas.csv diz qual saiu,
+# e a aba "Métricas" (1ª linha da legenda = título) mostra qual prende mais.
 TITULOS = {
-    "arranhador": ("salve o seu sofá", "sofá", "o gato arranha onde pode 😼"),
-    "fonte": ("ele bebe pouca água?", "água", "3 achados que ajudam ✨"),
-    "cama": ("cama de pet de rico", "rico", "sem pagar caro 😏"),
-    "comedouro": ("a hora da comida é sagrada", "sagrada", "3 achados pra ela 🍽️"),
-    "brinquedo": ("brinquedos que distraem quando você sai", "distraem", "adeus sofá roído 😅"),
-    "petisco": ("ele faz essa cara pra ganhar petisco", "petisco", "e a gente sempre cede 🙈"),
-    "racao": ("ração boa sem pagar caro", "caro", "olha esses achados 👀"),
-    "areia": ("caixinha sem cheiro existe", "existe", "gateiros, confiem 😼"),
-    "tapete higienico": ("xixi fora do lugar?", "xixi", "3 achados que salvam 🙏"),
-    "coleira": ("passeio mais tranquilo", "tranquilo", "achados pro passeio 🐾"),
-    "transporte": ("vai viajar com o pet?", "viajar", "leva junto com conforto 🧳"),
-    "shampoo": ("banho de pet shop em casa", "casa", "e cheirosinho 🛁"),
-    "geral": ("achadinhos que a gente garimpou", "achadinhos", "3 achados do dia 🐾"),
+    "arranhador": [("salve o seu sofá", "sofá", "o gato arranha onde pode 😼"),
+                   ("seu gato destrói o sofá?", "sofá", "a culpa não é dele 😹"),
+                   ("arranhador que o gato usa de verdade", "verdade", "adeus sofá arranhado ✨")],
+    "fonte": [("ele bebe pouca água?", "água", "3 achados que ajudam ✨"),
+              ("gato que não bebe água?", "água", "a fonte muda tudo 💧"),
+              ("água fresquinha o dia todo", "fresquinha", "sem trocar toda hora 💧")],
+    "cama": [("cama de pet de rico", "rico", "sem pagar caro 😏"),
+             ("ele merece dormir melhor", "melhor", "olha essas caminhas 🐾"),
+             ("parece cama de hotel", "hotel", "mas é achadinho 😴")],
+    "comedouro": [("a hora da comida é sagrada", "sagrada", "3 achados pra ela 🍽️"),
+                  ("ele come rápido demais?", "rápido", "o comedouro certo ajuda 🐢"),
+                  ("comedouro bonito e barato", "barato", "existe sim 😏")],
+    "brinquedo": [("brinquedos que distraem quando você sai", "distraem", "adeus sofá roído 😅"),
+                  ("pet entediado destrói a casa", "entediado", "3 brinquedos que salvam 🙏"),
+                  ("o brinquedo favorito dele", "favorito", "pode ser um destes 🐾")],
+    "petisco": [("ele faz essa cara pra ganhar petisco", "petisco", "e a gente sempre cede 🙈"),
+                ("petisco que ele ama", "ama", "e cabe no bolso 😋"),
+                ("quem resiste a essa carinha?", "carinha", "petiscos pra mimar 🦴")],
+    "racao": [("ração boa sem pagar caro", "caro", "olha esses achados 👀"),
+              ("pacote grande compensa?", "compensa", "faz a conta com a gente 🧮"),
+              ("a ração acabou de novo?", "acabou", "estoque sem susto 🛒")],
+    "areia": [("caixinha sem cheiro existe", "existe", "gateiros, confiem 😼"),
+              ("areia que não espalha", "espalha", "casa limpa de verdade ✨"),
+              ("cheiro de caixinha nunca mais", "nunca", "3 achados pra gateiros 😼")],
+    "tapete higienico": [("xixi fora do lugar?", "xixi", "3 achados que salvam 🙏"),
+                         ("filhote fazendo xixi em tudo?", "xixi", "começa por aqui 🐶"),
+                         ("tapete que segura mesmo", "segura", "sem vazar no chão ✨")],
+    "coleira": [("passeio mais tranquilo", "tranquilo", "achados pro passeio 🐾"),
+                ("ele puxa na guia?", "puxa", "o peitoral certo ajuda 🦮"),
+                ("pronto pro passeio", "passeio", "com conforto e estilo 🐾")],
+    "transporte": [("vai viajar com o pet?", "viajar", "leva junto com conforto 🧳"),
+                   ("ida ao vet sem drama", "drama", "a caixa certa ajuda 🐱"),
+                   ("pet viajando com estilo", "estilo", "achados pra levar junto 🚗")],
+    "shampoo": [("banho de pet shop em casa", "casa", "e cheirosinho 🛁"),
+                ("cheirinho de banho por mais tempo", "cheirinho", "3 achados pro banho 🫧"),
+                ("banho em casa sem bagunça", "bagunça", "olha esses achados 🛁")],
+    "geral": [("achadinhos que a gente garimpou", "achadinhos", "3 achados do dia 🐾"),
+              ("o que tá valendo a pena hoje", "valendo", "3 achados pet 🐾"),
+              ("achados que parecem caros", "caros", "mas não são 😏")],
 }
+_VERSOES = {}
+
+
+def titulo_do_tema(tema):
+    """Próxima versão (A, B, C) do título deste tema nesta leva."""
+    opcoes = TITULOS.get(tema, TITULOS["geral"])
+    k = _VERSOES.get(tema, 0)
+    _VERSOES[tema] = k + 1
+    return "ABC"[k % len(opcoes)], opcoes[k % len(opcoes)]
+
+
 CAO_IA = "a happy Brazilian caramel mixed-breed dog (vira-lata caramelo)"
 GATO_IA = "a relaxed tabby cat"
 CENAS = {  # {pet} vira o cão ou o gato
@@ -320,7 +359,7 @@ def video_pixabay(busca, chave, destino, ja_usados):
     raise RuntimeError("sem vídeo para " + busca)
 
 
-def abertura_ia(tema, busca, destino, tmp):
+def abertura_ia(tema, busca, destino, tmp, versao=None):
     """Cena de IA + título no modelo novo (arte/modelo.html), formato 1080x1920."""
     sys.path.insert(0, str(RAIZ / "arte"))
     import arte
@@ -330,7 +369,7 @@ def abertura_ia(tema, busca, destino, tmp):
     extra = (", wide shot from a distance, the main subject is placed in the lower-middle of the frame, "
              "the upper 40% of the frame is a calm softly blurred wall")
     fundo = arte.cena_ia(cena + extra + ", " + arte.ESTILO, tmp / "cena.jpg", 1080, 1920)
-    titulo, destaque, sub = TITULOS.get(tema, TITULOS["geral"])
+    titulo, destaque, sub = versao or TITULOS.get(tema, TITULOS["geral"])[0]
     d = {"titulo": titulo, "destaque": destaque, "sub": sub, "cta": "", "formato": "reel",
          "fundo": Path(fundo).resolve().as_uri(), "produto": "", "ia": True}
     arte.desenhar([(Path(destino).name, d)], Path(destino).resolve().parent)
@@ -429,7 +468,7 @@ def main():
 
     pex_usados = set(reg["pexels"])
     with open(saida / "legendas.csv", "w", newline="", encoding="utf-8") as fcsv:
-        wr = csv.writer(fcsv); wr.writerow(["arquivo", "legenda", "produto", "loja", "id", "credito_video", "feito_com_ia"])
+        wr = csv.writer(fcsv); wr.writerow(["arquivo", "legenda", "produto", "loja", "id", "credito_video", "feito_com_ia", "versao_gancho"])
         i = 0
         for grupo in grupos:
             if i >= a.n:
@@ -448,13 +487,14 @@ def main():
                 if len(ok) < POR_REEL:
                     raise RuntimeError("menos de 3 fotos")
                 lojas = [next((v for k, v in LOJA_TXT.items() if k in norm(p["loja"])), "na loja online") for p, _ in ok]
-                abertura, ia = None, False
+                abertura, ia, letra = None, False, ""
                 if os.environ.get("CF_API_TOKEN") and not os.environ.get("SEM_IA"):
                     try:
                         (tmp / f"r{i}").mkdir(parents=True, exist_ok=True)
-                        abertura = abertura_ia(grupo[0].get("tema", "geral"), grupo[0]["busca"], tmp / f"r{i}" / "abertura.png", tmp / f"r{i}")
+                        letra, ver = titulo_do_tema(grupo[0].get("tema", "geral"))
+                        abertura = abertura_ia(grupo[0].get("tema", "geral"), grupo[0]["busca"], tmp / f"r{i}" / "abertura.png", tmp / f"r{i}", ver)
                         ia = True
-                        t = TITULOS.get(grupo[0].get("tema", "geral"), TITULOS["geral"])[0]
+                        t = ver[0]
                         grupo[0]["gancho"] = t[0].upper() + t[1:]
                     except Exception as e:
                         print("IA falhou, uso vídeo do Pixabay:", e, file=sys.stderr)
@@ -471,7 +511,7 @@ def main():
                 montar_reel(clipe, inicio, itens, grupo[0]["gancho"], arq, tmp / f"r{i}", abertura)
                 ps = [p for p, _ in ok]
                 wr.writerow([arq.name, legenda(ps, lojas), " | ".join(p["nome"] for p in ps), " | ".join(p["loja"] for p in ps),
-                             " | ".join(p["id"] for p in ps), credito, "sim" if ia else "não"])
+                             " | ".join(p["id"] for p in ps), credito, "sim" if ia else "não", (grupo[0].get("tema", "geral") + " " + letra) if ia else ""])
                 reg["produtos"] += [p["id"] for p in ps]
                 i += 1
                 print("ok", arq.name, "|", grupo[0]["gancho"], "|", " / ".join(nome_curto(p["nome"], 30) for p in ps))
