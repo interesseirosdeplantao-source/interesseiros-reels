@@ -1,9 +1,10 @@
 /**
  * Métricas por post + "portão" para começar a pagar anúncio (plano de 16/12/2026).
  * Usa o mesmo token da Meta do Publicador (META_PAGE_TOKEN e META_IG_ID nas Propriedades do script). Grátis.
- * Colar como arquivo novo "Metricas.gs" no "Plantão – Automações" e rodar criarGatilhoMetricas() uma vez.
+ * Colar como arquivo novo "Metricas.gs" no "Plantão – Automações" e rodar criarGatilhoMetricas() uma vez
+ * (não cria acionador novo: troca o de hora em hora do SemFotoDeLoja por rotinaDeHora, que faz as duas coisas).
  *
- * Toda segunda às 9h (e quando rodar à mão):
+ * Toda segunda a partir das 9h (e quando rodar à mão):
  *  - aba "Métricas": uma linha por post do Instagram dos últimos 45 dias (atualiza as que já existem):
  *    alcance, visualizações, envios, salvamentos, curtidas, comentários, "QUERO", visitas ao perfil, seguidores.
  *  - aba "Portão do anúncio": uma linha por semana com a mediana de alcance, quais Reels passaram de 2x a mediana,
@@ -93,9 +94,26 @@ function portao_(ss, sh, tk, ig) {
   pt.appendRow([Utilities.formatDate(new Date(), MT_TZ, 'dd/MM/yyyy'), recentes.length, med, venc.length, com200, naoSeg, sinal, venc.map(r => r[13]).join('\n')]);
 }
 
+/** O Apps Script aceita no máximo 20 acionadores por projeto. Para não criar mais um, as métricas pegam carona
+ *  no acionador de hora em hora do SemFotoDeLoja: ele vira "rotinaDeHora", que roda o semFotoDeLoja toda hora
+ *  e as métricas uma vez por semana (segunda, a partir das 9h). */
+function rotinaDeHora() {
+  if (typeof semFotoDeLoja === 'function') { try { semFotoDeLoja(); } catch (e) { mtLog_('semFotoDeLoja: ' + e.message); } }
+  const agora = new Date();
+  const dia = Utilities.formatDate(agora, MT_TZ, 'u'), hora = Number(Utilities.formatDate(agora, MT_TZ, 'H'));
+  const semana = Utilities.formatDate(agora, MT_TZ, 'YYYY-ww');
+  const p = PropertiesService.getScriptProperties();
+  if (dia === '1' && hora >= 9 && p.getProperty('METRICAS_SEMANA') !== semana) {
+    p.setProperty('METRICAS_SEMANA', semana);
+    metricasSemana();
+  }
+}
+
 function criarGatilhoMetricas() {
-  ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'metricasSemana').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('metricasSemana').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(9).inTimezone(MT_TZ).create();
+  ScriptApp.getProjectTriggers()
+    .filter(t => ['metricasSemana', 'semFotoDeLoja', 'rotinaDeHora'].indexOf(t.getHandlerFunction()) >= 0)
+    .forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('rotinaDeHora').timeBased().everyHours(1).create();
   metricasSemana();
 }
 
