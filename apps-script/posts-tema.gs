@@ -28,10 +28,11 @@ function importarPostTema() {
   const fila = SpreadsheetApp.openById(PT_PLANILHA).getSheetByName('Fila de publicação');
   const dias = ptDias_(fila);
   const agora = Utilities.formatDate(new Date(), PT_TZ, 'HH:mm');
-  const vagasC = [], vagasF = [], vagasS = [];
+  const vagasC = [], vagasF = [], vagasS = [], vagasP = [];
   dias.forEach((d, i) => {
     const futuro = h => i > 0 || h > agora;
     if (!d.story && futuro('12:00')) vagasS.push([d, '12:00']);
+    if (d.semana === 6 && !d.pet && futuro('18:00')) vagasP.push([d, '18:00']);   // "seu pet aqui": só sábado (pedido da Mariana 30/12)
     if ([2, 3, 0].indexOf(d.semana) >= 0 && d.horas.length < 2 && ptLivre_(d, '20:00') && futuro('20:00')) { vagasC.push([d, '20:00']); d.horas.push('20:00'); }
   });
   dias.forEach((d, i) => ['12:30', '20:00'].forEach(h => {
@@ -47,6 +48,12 @@ function importarPostTema() {
     return true;
   });
   function ptItem_(p) {
+    if (p.tipo === 'pet') {
+      if (!vagasP.length) return;
+      const v = vagasP.shift();
+      ptFila_(fila, [v[0].data, v[1], 'IG+FB', 'story', ptSalvar_(pasta, ptBlob_(pac, p.story), pac + '-' + p.story), '', 'agendado', '', 'seu pet']);
+      feito.story++; return;
+    }
     const vagas = p.tipo === 'carrossel' ? vagasC : vagasF;
     const querStory = p.story && vagasS.length;
     if (!vagas.length && !querStory) return;
@@ -59,7 +66,7 @@ function importarPostTema() {
       feito[p.tipo]++;
     }
     if (querStory) {
-      const s = vagasS.shift();
+      const s = vagasS.pop();   // do fim para o começo: o story não repete o post do mesmo dia
       ptFila_(fila, [s[0].data, s[1], 'IG+FB', 'story', ptSalvar_(pasta, ptBlob_(pac, p.story), pac + '-' + p.story), '', 'agendado', '', 'posts da semana']);
       feito.story++;
     }
@@ -79,8 +86,9 @@ function ptDias_(fila) {
     const do_dia = linhas.filter(l => chave(l[0]) === chave(data) && /agendado|metricool|publicado/i.test(l[6]) && /IG/.test(l[2]));
     out.push({
       data: data, semana: Number(Utilities.formatDate(dt, PT_TZ, 'u')) % 7,
-      horas: do_dia.filter(l => /feed|carrossel|reels/i.test(l[3])).map(l => l[1]),
+      horas: do_dia.filter(l => /feed|carrossel|reels/i.test(l[3]) && l[8] !== 'utilidade pública').map(l => l[1]),
       story: do_dia.some(l => /story/i.test(l[3]) && /^12:0/.test(l[1])),
+      pet: do_dia.some(l => /story/i.test(l[3]) && l[8] === 'seu pet'),
     });
   }
   return out;
@@ -113,7 +121,7 @@ const PT_REVISORES = [
   'Examine o animal parte por parte, seguindo o contorno do corpo da cabeça até o rabo, e responda SÓ um JSON: ' +
   '{"cabecas":n,"rabos":n (conte cada ponta de rabo, inclusive uma que apareça do lado oposto do corpo),"traseiras":n (quantas ancas/quadris; duas ancas em lados opostos do peito = 2),' +
   '"patas_dianteiras":n,"patas_traseiras":n,"peito_aponta":"esquerda|direita|frente","focinho_aponta":"esquerda|direita|frente",' +
-  '"pescoco_torcido":true/false (true se o peito aponta para um lado e o focinho para o lado oposto),"rosto_visivel":true/false,"partes_intimas":true/false,"pessoa":true/false}',
+  '"pescoco_torcido":true/false (true se o peito aponta para um lado e o focinho para o lado oposto),"rosto_visivel":true/false,"partes_intimas":true/false,"pessoa":true/false,"outro_animal":true/false (true se aparece galinha, cavalo ou qualquer bicho que não seja cachorro nem gato)}',
   'Você é a dona exigente de um perfil de pets. Esta arte tem um animal feito por IA e você NÃO quer passar vergonha com bicho deformado. Ignore textos e botões. ' +
   'Primeiro descreva em 2 frases a posição do corpo: onde está a cabeça, para que lado vai o tronco, onde estão a anca e o rabo. Depois procure: corpo duplicado (tronco saindo para os dois lados), dois rabos, ' +
   'pescoço virado ao contrário do peito, pata que não se liga ao corpo, monte de dedos ou patas embolado, corpo comprido demais, sem cabeça, partes íntimas aparecendo. ' +
@@ -148,7 +156,9 @@ function ptCapaBoa_(blob, ia, modelos) {
     if (j.pescoco_torcido || (op[j.peito_aponta] && op[j.peito_aponta] === j.focinho_aponta)) erros.push('pescoço torcido');
     if (j.partes_intimas) erros.push('partes íntimas');
     if (j.pessoa) erros.push('pessoa');
-    if (!ia) { const so = erros.filter(x => x === 'pessoa' || x === 'partes íntimas'); PT_MOTIVO = so.join(', '); return !so.length; }
+    if (j.outro_animal) erros.push('outro animal');
+    if (!j.rosto_visivel) erros.push('rosto escondido');
+    if (!ia) { const so = erros.filter(x => ['pessoa', 'partes íntimas', 'outro animal', 'rosto escondido'].indexOf(x) >= 0); PT_MOTIVO = so.join(', '); return !so.length; }
     if (erros.length) { PT_MOTIVO = 'revisor 1: ' + erros.join(', '); return false; }
   }
   if (!ia) return true;

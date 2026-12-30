@@ -205,8 +205,7 @@ function evLegenda_(n, c, contas) {
   // o Instagram aceita no máximo 5 hashtags: marca, cidade, instituição, tema e segunda instituição (ou estado)
   const tags = ['#interesseirosdeplantao', n.cidade && tag(n.cidade)].concat(n.promotores.slice(0, 1).map(p => tag(p.nome)), n.tema && '#' + ncNorm_(n.tema).replace(/[^a-z0-9]/g, ''), n.promotores[1] ? tag(n.promotores[1].nome) : (n.uf ? '#Pets' + n.uf : ''))
     .filter(t => t && t.length > 2 && t.length <= 45).filter((t, i, a) => a.map(x => x.toLowerCase()).indexOf(t.toLowerCase()) === i).slice(0, 5);
-  const estado = ncNorm_(n.cidade).length && /^(goias|parana|bahia|ceara|minas gerais|espirito santo|santa catarina|rio grande do (sul|norte)|mato grosso( do sul)?|pernambuco|paraiba|alagoas|sergipe|piaui|maranhao|para|amapa|amazonas|roraima|rondonia|acre|tocantins|distrito federal|brasil)$/.test(ncNorm_(n.cidade));
-  return '🚨 ATENÇÃO, ' + (n.cidade ? n.cidade.toUpperCase() + (n.uf && !estado ? '/' + n.uf : '') : 'TUTORES') + '!\n' + n.titulo + '\n\n' + n.resumo + '\n\n' +
+  return '🚨 ATENÇÃO, ' + (n.cidade ? n.cidade.toUpperCase() : 'TUTORES') + '!\n' + n.titulo + '\n\n' + n.resumo + '\n\n' +
     n.secoes.filter(s => s.rotulo !== 'Quem promove').map(s => (icone[s.rotulo] || '•') + ' ' + s.rotulo + ': ' + s.texto).join('\n') +
     (prom.length ? '\n🤝 Quem promove: ' + prom.join(', ') : '') +
     '\n\nConhece alguém da região? Manda este post 💛\nConfira os detalhes com a organização antes de sair de casa.\nFonte: ' + c.fonte + ', ' + Utilities.formatDate(c.data, NC_TZ, 'dd/MM/yyyy') + '\n\n' + tags.join(' ');
@@ -233,12 +232,12 @@ function evSalvarJson_(n, hoje) {
 function publicarNoticiaCard() {
   const dia = Utilities.formatDate(new Date(), NC_TZ, 'dd/MM/yyyy');
   const fila = SpreadsheetApp.openById(NC_PLANILHA).getSheetByName('Fila de publicação');
-  const posts = fila.getDataRange().getDisplayValues().map((l, i) => ({ n: i + 1, l: l })).filter(x => x.l[0] === dia && /^card:/.test(x.l[4]) && /agendado/i.test(x.l[6]));
+  const posts = fila.getDataRange().getDisplayValues().map((l, i) => ({ n: i + 1, l: l })).filter(x => (x.l[0] === dia || x.l[4].indexOf('/') > 0) && /^card:/.test(x.l[4]) && /agendado/i.test(x.l[6]));
   if (!posts.length) { ncLog_('nenhum card para colocar hoje'); return; }
   const it = DriveApp.getFoldersByName(NC_PASTA), pasta = it.hasNext() ? it.next() : DriveApp.createFolder(NC_PASTA);
   posts.forEach(x => {
-    const nome = x.l[4].replace('card:', '').trim() + '.png';
-    const r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/noticias/' + nome + '?t=' + Date.now(), { muteHttpExceptions: true });
+    const cam = x.l[4].replace('card:', '').trim(), nome = cam.split('/').pop() + '.png';   // com "/" = caminho dentro do GitHub
+    const r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/' + (cam.indexOf('/') > 0 ? cam : 'noticias/' + cam) + '.png' + '?t=' + Date.now(), { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) {
       fila.getRange(x.n, 7, 1, 2).setValues([['cancelado', 'o card não ficou pronto']]); ncLog_('linha ' + x.n + ': card não ficou pronto, post cancelado'); return;
     }
