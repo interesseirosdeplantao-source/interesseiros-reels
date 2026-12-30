@@ -236,16 +236,34 @@ function publicarNoticiaCard() {
   if (!posts.length) { ncLog_('nenhum card para colocar hoje'); return; }
   const it = DriveApp.getFoldersByName(NC_PASTA), pasta = it.hasNext() ? it.next() : DriveApp.createFolder(NC_PASTA);
   posts.forEach(x => {
-    const cam = x.l[4].replace('card:', '').trim(), nome = cam.split('/').pop() + '.png';   // com "/" = caminho dentro do GitHub
-    const r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/' + (cam.indexOf('/') > 0 ? cam : 'noticias/' + cam) + '.png' + '?t=' + Date.now(), { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) {
+    const cams = x.l[4].replace('card:', '').split(',').map(c => c.trim()), cam = cams[0];   // com "/" = caminho no GitHub; vários separados por vírgula = carrossel
+    const rs = cams.map(c => UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/' + (c.indexOf('/') > 0 ? c : 'noticias/' + c) + '.png?t=' + Date.now(), { muteHttpExceptions: true }));
+    if (rs.some(r => r.getResponseCode() !== 200)) {
       fila.getRange(x.n, 7, 1, 2).setValues([['cancelado', 'o card não ficou pronto']]); ncLog_('linha ' + x.n + ': card não ficou pronto, post cancelado'); return;
     }
-    const arq = pasta.createFile(r.getBlob().setName('noticia-' + nome));
-    arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    fila.getRange(x.n, 5).setValue(arq.getId());
-    ncLog_('linha ' + x.n + ': card no post das ' + x.l[1] + ': ' + arq.getUrl());
+    const ids = rs.map((r, k) => {
+      const arq = pasta.createFile(r.getBlob().setName('noticia-' + cams[k].split('/').pop() + '.png'));
+      arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      return arq.getId();
+    });
+    fila.getRange(x.n, 5).setValue(ids.join(', '));
+    ncLog_('linha ' + x.n + ': ' + ids.length + ' arte(s) no post de ' + x.l[0] + ' ' + x.l[1]);
+    // 1 notícia por dia também sai no story, às 16h ou 19h (pedido da Mariana 30/12)
+    if (x.l[8] === EV_ORIGEM && /feed/i.test(x.l[3])) evStory_(fila, dia, cam, pasta);
   });
+}
+
+function evStory_(fila, dia, cam, pasta) {
+  const v = fila.getDataRange().getDisplayValues().filter(l => l[0] === dia && /story/i.test(l[3]) && !/cancelado/i.test(l[6]));
+  if (v.some(l => l[8] === EV_ORIGEM)) return;
+  const agora = Utilities.formatDate(new Date(Date.now() + 10 * 60000), NC_TZ, 'HH:mm'), hora = ['16:00', '19:00'].find(h => h > agora);
+  if (!hora) return;
+  const r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/' + (cam.indexOf('/') > 0 ? cam : 'noticias/' + cam) + '-story.png?t=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) return;
+  const a = pasta.createFile(r.getBlob().setName('noticia-' + cam.split('/').pop() + '-story.png'));
+  a.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  fila.appendRow([dia, hora, 'IG+FB', 'story', a.getId(), '', 'agendado', '', EV_ORIGEM]);
+  ncLog_('story da notícia às ' + hora + ': ' + cam);
 }
 
 function criarGatilhosNoticiaCard() {
