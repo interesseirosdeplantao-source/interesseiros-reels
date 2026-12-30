@@ -10,7 +10,11 @@ on:
         default: "4"
       feeds:
         description: "Quantos posts de uma imagem"
-        default: "10"
+        default: "9"
+
+      sufixo:
+        description: "Letra no fim do nome, se rodar 2x no mesmo dia (ex.: c)"
+        default: ""
 
 permissions:
   contents: write
@@ -32,10 +36,12 @@ jobs:
       - name: Desenhar os posts
         env:
           CATALOGO_CSV: ${{ secrets.CATALOGO_CSV }}
+          PIXABAY_KEY: ${{ secrets.PIXABAY_KEY }}
           CF_ACCOUNT_ID: 9574671cf98c405c84673745f9cdbf07
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          SUFIXO: ${{ github.event.inputs.sufixo || '' }}
           QTD_C: ${{ github.event.inputs.carrosseis || '4' }}
-          QTD_F: ${{ github.event.inputs.feeds || '10' }}
+          QTD_F: ${{ github.event.inputs.feeds || '9' }}
         run: python semana.py --carrosseis "$QTD_C" --feeds "$QTD_F"
       - name: Guardar
         run: |
