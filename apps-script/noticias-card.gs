@@ -25,8 +25,12 @@ function prepararNoticiaCard() {
     'Se o texto não traz uma informação, não crie a seção dela.\n' +
     'Responda SÓ um JSON: {"local":"CIDADE · UF","titulo":"até 42 caracteres, frase direta","destaque":"1 ou 2 palavras do título para destacar (ex.: grátis)",' +
     '"subtitulo":"até 110 caracteres","secoes":[{"rotulo":"Quando | Onde | Como participar | Quem pode | Tenha em mãos | O que é | Atenção | Vacina | Adoção","texto":"até 150 caracteres"}],"fonte":"veículo"}\n' +
-    'Use de 2 a 4 seções, na ordem mais útil para o tutor.\n\nTÍTULO ORIGINAL: ' + titulo + '\nCIDADE: ' + cidade + '\nRESUMO: ' + resumo + '\n\nTEXTO DA MATÉRIA:\n' + texto.slice(0, 6000);
-  const n = ncJson_(ncGemini_(prompt));
+    'Cada rótulo é UM só da lista (nunca junte dois). Use de 2 a 4 seções, na ordem mais útil para o tutor.\n\nTÍTULO ORIGINAL: ' + titulo + '\nCIDADE: ' + cidade + '\nRESUMO: ' + resumo + '\n\nTEXTO DA MATÉRIA:\n' + texto.slice(0, 6000);
+  let n = null;
+  for (let t = 0; t < 3 && !(n && n.titulo && n.secoes && n.secoes.length >= 2); t++) {
+    if (t) Utilities.sleep(20000);
+    try { n = ncJson_(ncGemini_(prompt)); } catch (e) { n = null; }
+  }
   if (!n || !n.titulo || !n.secoes || n.secoes.length < 2) { ncLog_('Gemini não montou as seções'); return; }
   // conferência: todo número do card precisa existir na matéria
   const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -42,26 +46,31 @@ function prepararNoticiaCard() {
 
 function publicarNoticiaCard() {
   const hoje = new Date();
-  const nome = Utilities.formatDate(hoje, NC_TZ, 'yyyy-MM-dd') + '.png';
-  const r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/noticias/' + nome + '?t=' + Date.now(), { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) { ncLog_('arte de hoje ainda não está no GitHub'); return; }
+  const dia = Utilities.formatDate(hoje, NC_TZ, 'dd/MM/yyyy');
+  const fila = SpreadsheetApp.openById(NC_PLANILHA).getSheetByName('Fila de publicação');
+  // posts de notícia de hoje ainda não publicados (A Data, D Tipo, E Mídias, G Status, H Resultado, I Origem)
+  const posts = fila.getDataRange().getDisplayValues().map((l, i) => ({ n: i + 1, l: l }))
+    .filter(x => x.l[0] === dia && /not[ií]cia|utilidade/i.test(x.l[8]) && /agendado/i.test(x.l[6]));
+  if (!posts.length) { ncLog_('nenhum post de notícia na fila hoje'); return; }
+  const base = Utilities.formatDate(hoje, NC_TZ, 'yyyy-MM-dd');
+  const baixar = nome => {
+    const r = UrlFetchApp.fetch('https://raw.githubusercontent.com/' + NC_REPO + '/main/noticias/' + nome + '?t=' + Date.now(), { muteHttpExceptions: true });
+    return r.getResponseCode() === 200 ? r.getBlob().setName('noticia-' + nome) : null;
+  };
   const it = DriveApp.getFoldersByName(NC_PASTA);
   const pasta = it.hasNext() ? it.next() : DriveApp.createFolder(NC_PASTA);
-  const arq = pasta.createFile(r.getBlob().setName('noticia-' + nome));
-  arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  // troca a arte do post de notícia de hoje na fila (colunas: A Data, B Hora, C Redes, D Tipo, E Mídias, F Legenda, G Status, H Resultado, I Origem)
-  const fila = SpreadsheetApp.openById(NC_PLANILHA).getSheetByName('Fila de publicação');
-  const dados = fila.getDataRange().getDisplayValues();
-  const dia = Utilities.formatDate(hoje, NC_TZ, 'dd/MM/yyyy');
-  let trocou = false;
-  for (let i = 1; i < dados.length; i++) {
-    const l = dados[i];
-    if (l[0] === dia && /not[ií]cia/i.test(l[8]) && /agendado/i.test(l[6])) {
-      fila.getRange(i + 1, 5).setValue(arq.getId());
-      trocou = true;
+  posts.forEach(x => {
+    const b = baixar(base + (/story/i.test(x.l[3]) ? '-story' : '') + '.png');
+    if (!b) {  // sem a arte de cards, não sai com a arte antiga (pedido da Mariana, 30/12)
+      fila.getRange(x.n, 7, 1, 2).setValues([['cancelado', 'sem a arte de cards hoje']]);
+      ncLog_('linha ' + x.n + ': arte de cards não ficou pronta, post cancelado');
+      return;
     }
-  }
-  ncLog_(trocou ? 'arte nova no post das 17h: ' + arq.getUrl() : 'arte salva, mas não achei o post de notícia de hoje na fila: ' + arq.getUrl());
+    const arq = pasta.createFile(b);
+    arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    fila.getRange(x.n, 5).setValue(arq.getId());
+    ncLog_('linha ' + x.n + ': arte de cards no post das ' + x.l[1] + ': ' + arq.getUrl());
+  });
 }
 
 function criarGatilhosNoticiaCard() {

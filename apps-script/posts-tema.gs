@@ -1,44 +1,123 @@
 /**
- * Post semanal de tema (carrossel no modelo novo, feito pelo GitHub no domingo).
- * Colar como arquivo novo "PostsTema.gs" no projeto "Plantão – Automações" e rodar criarGatilhoPostsTema() uma vez.
- * Segunda 10h: baixa o carrossel do domingo para o Drive e põe na "Fila de publicação"
- * no primeiro horário livre de quinta, sexta ou sábado (20h de preferência; usa horaLivre_ se existir).
+ * Posts da semana no MODELO NOVO (feitos pelo GitHub no domingo, semana.py).
+ * Segunda 10h (importarPostTema): confere cada capa com o Gemini (bicho deformado = fora), leva para o Drive
+ * e preenche a "Fila de publicação" de hoje até daqui a 6 dias:
+ *   - carrosséis: terça, quarta e domingo, 20h;
+ *   - posts de uma imagem: vagas que sobrarem às 12:30 e 20:00 (no máximo 2 posts por dia, contando Reels e Canva);
+ *   - stories: 12:00, um por dia.
+ * ativarModeloNovo(): rodar UMA vez. Desliga os robôs antigos (postsDaSemanaV2 e carrosselTemas).
  */
-const PT_REPO = 'interesseirosdeplantao-source/interesseiros-reels';
+const PT_RAW = 'https://raw.githubusercontent.com/interesseirosdeplantao-source/interesseiros-reels/main/posts/';
 const PT_PLANILHA = '1JEWE89RWq_xl0-8z8T4sksQhU451eGzOYmCFEC9MLtk';
 const PT_PASTA = 'Posts de tema (automáticos)';
 const PT_TZ = 'America/Sao_Paulo';
 
 function importarPostTema() {
   const props = PropertiesService.getScriptProperties();
-  const feitos = JSON.parse(props.getProperty('POSTS_TEMA_FEITOS') || '[]');
-  const raw = 'https://raw.githubusercontent.com/' + PT_REPO + '/main/posts/';
-  const r = UrlFetchApp.fetch(raw + 'indice.json?t=' + Date.now(), { muteHttpExceptions: true });
-  if (r.getResponseCode() !== 200) { ptLog_('ainda não há posts de tema no GitHub'); return; }
-  const novos = JSON.parse(r.getContentText()).filter(d => feitos.indexOf(d) < 0);
-  if (!novos.length) { ptLog_('nada novo'); return; }
-  const dia = novos[novos.length - 1];  // só o mais recente
-  const info = JSON.parse(UrlFetchApp.fetch(raw + dia + '/post.json?t=' + Date.now()).getContentText());
+  const r = UrlFetchApp.fetch(PT_RAW + 'semanas.json?t=' + Date.now(), { muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) { ptLog_('ainda não há pacote da semana no GitHub'); return; }
+  const pac = JSON.parse(r.getContentText()).pop();
+  if (props.getProperty('SEMANA_FEITA') === pac) { ptLog_('nada novo (último: ' + pac + ')'); return; }
+  const itens = JSON.parse(UrlFetchApp.fetch(PT_RAW + pac + '/semana.json?t=' + Date.now()).getContentText()).itens;
+  props.setProperty('SEMANA_FEITA', pac);  // marca antes, para nunca duplicar posts
 
   const it = DriveApp.getFoldersByName(PT_PASTA);
   const pasta = it.hasNext() ? it.next() : DriveApp.createFolder(PT_PASTA);
-  const ids = info.slides.map(n => {
-    const f = pasta.createFile(UrlFetchApp.fetch(raw + dia + '/' + n).getBlob().setName(dia + '-' + n));
-    f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    return f.getId();
-  });
-
-  // quinta, sexta ou sábado desta semana (terça, quarta e domingo 20h são do carrossel de temas)
-  let data = null, hora = null;
-  const opcoes = [3, 4, 5].map(k => { const d = new Date(); d.setDate(d.getDate() + k); return [d, (typeof horaLivre_ === 'function') ? horaLivre_(d) : '20:00']; });
-  const escolhida = opcoes.find(o => o[1] === '20:00') || opcoes.find(o => o[1]);  // 20h de preferência
-  if (escolhida) { data = escolhida[0]; hora = escolhida[1]; }
-  if (!hora) { ptLog_('quinta a sábado já têm 2 posts; carrossel salvo no Drive sem agendar: ' + info.titulo); feitos.push(dia); props.setProperty('POSTS_TEMA_FEITOS', JSON.stringify(feitos.slice(-20))); return; }
   const fila = SpreadsheetApp.openById(PT_PLANILHA).getSheetByName('Fila de publicação');
-  fila.appendRow([Utilities.formatDate(data, PT_TZ, 'dd/MM/yyyy'), hora, 'IG+FB', 'carrossel', ids.join('\n'), info.legenda, 'agendado', '', 'post tema (GitHub, feito com IA)']);
-  feitos.push(dia);
-  props.setProperty('POSTS_TEMA_FEITOS', JSON.stringify(feitos.slice(-20)));
-  ptLog_('agendado ' + Utilities.formatDate(data, PT_TZ, 'dd/MM') + ' ' + hora + ': ' + info.titulo);
+  const dias = ptDias_(fila);
+  const agora = Utilities.formatDate(new Date(), PT_TZ, 'HH:mm');
+  const vagasC = [], vagasF = [], vagasS = [];
+  dias.forEach((d, i) => {
+    const futuro = h => i > 0 || h > agora;
+    if (!d.story && futuro('12:00')) vagasS.push([d, '12:00']);
+    if ([2, 3, 0].indexOf(d.semana) >= 0 && d.horas.length < 2 && ptLivre_(d, '20:00') && futuro('20:00')) { vagasC.push([d, '20:00']); d.horas.push('20:00'); }
+  });
+  dias.forEach((d, i) => ['12:30', '20:00'].forEach(h => {
+    if (d.horas.length < 2 && ptLivre_(d, h) && (i > 0 || h > agora)) { vagasF.push([d, h]); d.horas.push(h); }
+  }));
+
+  const fora = [], feito = { carrossel: 0, feed: 0, story: 0 };
+  itens.forEach(p => {
+    const vagas = p.tipo === 'carrossel' ? vagasC : vagasF;
+    const querStory = p.story && vagasS.length;
+    if (!vagas.length && !querStory) return;
+    const capa = ptBlob_(pac, p.slides[0]);
+    if (!ptCapaBoa_(capa)) { fora.push(p.tema); return; }
+    if (vagas.length) {
+      const v = vagas.shift();
+      const ids = p.slides.map((n, k) => ptSalvar_(pasta, k ? ptBlob_(pac, n) : capa, pac + '-' + n));
+      ptFila_(fila, [v[0].data, v[1], 'IG+FB', p.tipo, ids.join('\n'), p.legenda, 'agendado', '', p.tipo === 'feed' ? 'posts da semana' : 'post tema (GitHub, feito com IA)']);
+      feito[p.tipo]++;
+    }
+    if (querStory) {
+      const s = vagasS.shift();
+      ptFila_(fila, [s[0].data, s[1], 'IG+FB', 'story', ptSalvar_(pasta, ptBlob_(pac, p.story), pac + '-' + p.story), '', 'agendado', '', 'posts da semana']);
+      feito.story++;
+    }
+  });
+  ptLog_(pac + ': ' + feito.carrossel + ' carrosséis, ' + feito.feed + ' posts e ' + feito.story + ' stories na fila' + (fora.length ? '; capa reprovada: ' + fora.join(', ') : ''));
+}
+
+/** De hoje a +6 dias: horários já ocupados no feed e se já tem story ao meio-dia. */
+function ptDias_(fila) {
+  const linhas = fila.getRange(2, 1, Math.max(1, fila.getLastRow() - 1), 9).getDisplayValues();
+  const chave = s => String(s).split('/').map(Number).join('/');
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const dt = new Date(Date.now() + i * 864e5), data = Utilities.formatDate(dt, PT_TZ, 'dd/MM/yyyy');
+    const do_dia = linhas.filter(l => chave(l[0]) === chave(data) && /agendado|metricool|publicado/i.test(l[6]) && /IG/.test(l[2]));
+    out.push({
+      data: data, semana: Number(Utilities.formatDate(dt, PT_TZ, 'u')) % 7,
+      horas: do_dia.filter(l => /feed|carrossel|reels/i.test(l[3])).map(l => l[1]),
+      story: do_dia.some(l => /story/i.test(l[3]) && /^12:0/.test(l[1])),
+    });
+  }
+  return out;
+}
+
+/** true se não há outro post a menos de 2h30 do horário. */
+function ptLivre_(d, h) {
+  const m = x => { const p = String(x).split(':'); return Number(p[0]) * 60 + Number(p[1]); };
+  return d.horas.every(x => Math.abs(m(x) - m(h)) >= 150);
+}
+
+function ptBlob_(pac, nome) { return UrlFetchApp.fetch(PT_RAW + pac + '/' + nome).getBlob().setName(nome); }
+
+function ptSalvar_(pasta, blob, nome) {
+  const f = pasta.createFile(blob.copyBlob().setName(nome));
+  f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return f.getId();
+}
+
+function ptFila_(fila, linha) { fila.appendRow(linha); }
+
+/** Pergunta ao Gemini se o bicho está normal. Se o Gemini não responder, a capa passa e fica anotado no Log. */
+function ptCapaBoa_(blob) {
+  const chave = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  const corpo = { contents: [{ role: 'user', parts: [
+    { text: 'Esta arte de Instagram tem uma cena feita por IA. Olhe o animal com atenção: corpo, patas, cabeça, rabo, olhos. ' +
+      'Responda só REPROVADA se houver defeito visível (pata a mais ou a menos, corpo esticado, duplicado, espelhado ou muito gordo, rosto deformado, partes íntimas aparecendo) ou pessoa na cena. Senão, responda só OK.' },
+    { inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }] }], generationConfig: { temperature: 0 } };
+  for (const m of ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-latest']) {
+    try {
+      const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent',
+        { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave }, payload: JSON.stringify(corpo) });
+      if (r.getResponseCode() === 200) return !/REPROVADA/i.test(r.getContentText());
+    } catch (e) { }
+    Utilities.sleep(4000);
+  }
+  ptLog_('capa sem conferência (Gemini fora do ar): ' + blob.getName());
+  return true;
+}
+
+/** Rodar UMA vez: desliga os robôs do estilo antigo. Para voltar atrás: trocarParaCatalogo e ativarCarrosselTemas (Code.gs). */
+function ativarModeloNovo() {
+  const velhos = ['postsDaSemanaV2', 'carrosselTemas'];
+  const t = ScriptApp.getProjectTriggers();
+  const apagar = t.filter(x => velhos.indexOf(x.getHandlerFunction()) >= 0);
+  apagar.forEach(x => ScriptApp.deleteTrigger(x));
+  if (!t.some(x => x.getHandlerFunction() === 'importarPostTema')) criarGatilhoPostsTema();
+  ptLog_('modelo novo ligado; ' + apagar.length + ' horários dos robôs antigos desligados');
 }
 
 function criarGatilhoPostsTema() {
