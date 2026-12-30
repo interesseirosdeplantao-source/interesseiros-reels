@@ -246,7 +246,7 @@ function publicarNoticiaCard() {
       arq.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
       return arq.getId();
     });
-    fila.getRange(x.n, 5).setValue(ids.join(', '));
+    fila.getRange(x.n, 5).setValue(ids.join('\n'));
     ncLog_('linha ' + x.n + ': ' + ids.length + ' arte(s) no post de ' + x.l[0] + ' ' + x.l[1]);
     // 1 notícia por dia também sai no story, às 16h ou 19h (pedido da Mariana 30/12)
     if (x.l[8] === EV_ORIGEM && /feed/i.test(x.l[3])) evStory_(fila, dia, cam, pasta);
