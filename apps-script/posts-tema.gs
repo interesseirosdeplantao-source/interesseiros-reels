@@ -17,9 +17,10 @@ function importarPostTema() {
   const r = UrlFetchApp.fetch(PT_RAW + 'semanas.json?t=' + Date.now(), { muteHttpExceptions: true });
   if (r.getResponseCode() !== 200) { ptLog_('ainda não há pacote da semana no GitHub'); return; }
   const pac = JSON.parse(r.getContentText()).pop();
-  if (props.getProperty('SEMANA_FEITA') === pac) { ptLog_('nada novo (último: ' + pac + ')'); return; }
+  if (props.getProperty('SEMANA_PRONTA') === pac) { ptLog_('nada novo (último: ' + pac + ')'); return; }
+  const inicio = Date.now(), chavePos = 'SEMANA_POS_' + pac;
+  let pos = Number(props.getProperty(chavePos) || 0);
   const itens = JSON.parse(UrlFetchApp.fetch(PT_RAW + pac + '/semana.json?t=' + Date.now()).getContentText()).itens;
-  props.setProperty('SEMANA_FEITA', pac);  // marca antes, para nunca duplicar posts
 
   const it = DriveApp.getFoldersByName(PT_PASTA);
   const pasta = it.hasNext() ? it.next() : DriveApp.createFolder(PT_PASTA);
@@ -37,7 +38,14 @@ function importarPostTema() {
   }));
 
   const fora = [], feito = { carrossel: 0, feed: 0, story: 0 };
-  itens.forEach(p => {
+  const parou = !itens.slice(pos).every(p => {
+    if (Date.now() - inicio > 200000) return false;   // limite do Google: 6 min; continua sozinho em 1 min
+    props.setProperty(chavePos, String(++pos));        // marca antes, para nunca duplicar posts
+    ptItem_(p);
+    SpreadsheetApp.flush();
+    return true;
+  });
+  function ptItem_(p) {
     const vagas = p.tipo === 'carrossel' ? vagasC : vagasF;
     const querStory = p.story && vagasS.length;
     if (!vagas.length && !querStory) return;
@@ -54,8 +62,10 @@ function importarPostTema() {
       ptFila_(fila, [s[0].data, s[1], 'IG+FB', 'story', ptSalvar_(pasta, ptBlob_(pac, p.story), pac + '-' + p.story), '', 'agendado', '', 'posts da semana']);
       feito.story++;
     }
-  });
-  ptLog_(pac + ': ' + feito.carrossel + ' carrosséis, ' + feito.feed + ' posts e ' + feito.story + ' stories na fila' + (fora.length ? '; capa reprovada: ' + fora.join(', ') : ''));
+  }
+  if (parou) ScriptApp.newTrigger('importarPostTema').timeBased().after(60000).create();
+  else { props.setProperty('SEMANA_PRONTA', pac); props.deleteProperty(chavePos); criarGatilhoPostsTema(); }
+  ptLog_(pac + (parou ? ' (continua em 1 min)' : '') + ': ' + feito.carrossel + ' carrosséis, ' + feito.feed + ' posts e ' + feito.story + ' stories na fila' + (fora.length ? '; capa reprovada: ' + fora.join(', ') : ''));
 }
 
 /** De hoje a +6 dias: horários já ocupados no feed e se já tem story ao meio-dia. */
@@ -98,7 +108,7 @@ function ptCapaBoa_(blob) {
     { text: 'Esta arte de Instagram tem uma cena feita por IA. Olhe o animal com atenção: corpo, patas, cabeça, rabo, olhos. ' +
       'Responda só REPROVADA se houver defeito visível (pata a mais ou a menos, corpo esticado, duplicado, espelhado ou muito gordo, rosto deformado, partes íntimas aparecendo) ou pessoa na cena. Senão, responda só OK.' },
     { inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }] }], generationConfig: { temperature: 0 } };
-  for (const m of ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-latest']) {
+  for (const m of ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
     try {
       const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent',
         { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave }, payload: JSON.stringify(corpo) });
