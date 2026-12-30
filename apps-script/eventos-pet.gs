@@ -96,7 +96,9 @@ function evCandidatas_(usadas) {
 function evLer_(c, texto, hoje) {
   const prompt = 'Você prepara posts de utilidade para tutores de cães e gatos. Hoje é ' + hoje + '. Use SOMENTE fatos escritos na matéria; não complete nada. ' +
     'Escreva números, horários e datas EXATAMENTE como na matéria. Se faltar uma informação, não crie a seção dela.\nResponda SÓ um JSON:\n' +
-    '{"serve":true/false (false se já aconteceu e acabou, se é caso de um animal ou pessoa só, crime, vaquinha/Pix para pessoa física, ou se não ajuda cães/gatos),' +
+    '{"serve":true/false,"motivo":"até 8 palavras, se false",' +
+    ' (serve = true para QUALQUER serviço, programa, projeto, lei, auxílio a protetores ou ONGs, banco ou doação de ração, vacina, castração, consulta, feira de adoção ou campanha, público ou privado, mesmo que já exista há tempo ou que a matéria faça um balanço, desde que continue valendo. ' +
+    'serve = false SÓ se: era evento de data única e a data já passou; é a história de um animal só; é crime; é vaquinha ou Pix para pessoa física; ou não envolve cães nem gatos)' +
     '"ultimo_dia":"dd/mm/aaaa do último dia do evento, ou vazio se é contínuo ou é lei",' +
     '"cidade":"cidade","uf":"UF","titulo":"até 42 caracteres, direto","destaque":"1 ou 2 palavras do título","subtitulo":"até 110 caracteres",' +
     '"secoes":[{"rotulo":"UM destes: Quando | Onde | Como participar | Quem pode | Tenha em mãos | O que é | Quem promove | Atenção","texto":"até 150 caracteres"}] (2 a 4, na ordem mais útil),' +
@@ -109,8 +111,10 @@ function evLer_(c, texto, hoje) {
 
 function evConferir_(n, c, texto, hoje) {
   if (!n) return 'IA sem resposta';
-  if (!n.serve) return 'não serve';
+  if (!n.serve) return 'não serve: ' + String(n.motivo || '').slice(0, 60);
   if (!n.secoes || n.secoes.length < 2) return 'poucas informações';
+  // serviço ou evento sem dizer onde, quando ou como participar não ajuda ninguém (lei pode)
+  if (!/lei/.test(n.tema || '') && !n.secoes.some(s => /^(Quando|Onde|Como participar)$/.test(s.rotulo))) return 'não diz onde nem como participar';
   const p = s => { const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]).getTime() : 0; };
   if (p(n.ultimo_dia) && p(n.ultimo_dia) < p(hoje)) return 'já passou';
   const txt = ncNorm_(c.titulo + ' ' + texto);
@@ -121,6 +125,7 @@ function evConferir_(n, c, texto, hoje) {
   if (falso) return 'número "' + falso + '" não está na matéria';
   if (n.cidade && txt.indexOf(ncNorm_(n.cidade)) < 0) return 'cidade não está na matéria';
   n.promotores = [].concat(n.promotores || []).filter(x => x && x.nome && txt.indexOf(ncNorm_(x.nome).split(' ')[0]) >= 0).slice(0, 4);
+  n.promotores.forEach(x => { if (ncNorm_(x.nome) === ncNorm_(n.cidade)) x.nome = 'Prefeitura de ' + n.cidade; });
   n.local = [n.cidade, n.uf].filter(Boolean).join(' · ');
   return '';
 }
@@ -185,7 +190,10 @@ function evBate_(d, nome, cidade) {
   if (/prefeitura|secretaria|municip/.test(ncNorm_(nome))) return temCidade && /prefeitura|pref|governo municipal|municipio/.test(ncNorm_(d.name + ' ' + d.username + ' ' + d.biography)) && !/\bfa\b|humor|noticias|vagas|vereador/.test(perfil);
   if (!fortes.length) return false;
   const ok = fortes.filter(x => junto.indexOf(x) >= 0).length / fortes.length;
-  return ok >= 0.99 && (temCidade || fortes.length >= 3);
+  // sem a cidade no perfil: só nome próprio, sem "colégio/shopping/hospital..." (que existem em várias cidades), e conta grande
+  const varias = /colegio|escola|shopping|faculdade|clinica|igreja|hospital|centro|camara|sesc|senac/.test(ncNorm_(nome));
+  const noNome = fortes.every(x => ncNorm_(d.name + ' ' + d.username).replace(/[^a-z0-9]/g, '').indexOf(x) >= 0);
+  return ok >= 0.99 && (temCidade || (!varias && noNome && d.followers_count >= 5000));
 }
 
 /* ---------- legenda ---------- */
