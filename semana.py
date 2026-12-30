@@ -78,7 +78,7 @@ CENA = {
 }
 DORME = {"cama", "idoso", "caro-shopee", "caro-mercado", "cantinho"}
 GENTE = re.compile(r"woman|man\b|girl|boy|people|person|human|child|kid|lady|owner|family|couple|hand|baby|bride", re.I)
-FORA = re.compile(r"\bai\b|ai generated|generated|illustration|drawing|cartoon|lion|tiger|wolf|fox|wild|leopard|statue|sculpture|shelter|cage|sad|stray|chain|muzzle|toy dog|stuffed|christmas|halloween|snow|horse|bird|monkey", re.I)
+FORA = re.compile(r"\bai\b|ai generated|generated|illustration|drawing|cartoon|lion|tiger|wolf|fox|wild|leopard|statue|sculpture|shelter|cage|sad|stray|chain|muzzle|toy dog|stuffed|christmas|halloween|snow|horse|bird|monkey|chicken|hen|farm|duck|goat|cow|fight|vet|surgery|sick", re.I)
 
 
 def foto_real(t, destino, usadas):
@@ -111,7 +111,7 @@ def candidatos(cat, t, usados):
     for p in cat:
         n, l = montar.norm(p["nome"]), montar.norm(p["loja"])
         g, c = re.search(ESP_RX["gato"], n), re.search(ESP_RX["cao"], n)
-        if not re.search(busca, n) or montar.EXCLUIR.search(n) or "magalu" in l or "magazine" in l or re.search(r"natal|enforcador", n):
+        if not re.search(busca, n) or montar.EXCLUIR.search(n) or "magalu" in l or "magazine" in l or re.search(r"natal|enforcador|infantil|piscina|roedor|aves", n):
             continue
         if (bicho == "gato" and c and not g) or (bicho == "cao" and g and not c) or (loja and loja not in l):
             continue
@@ -167,6 +167,8 @@ def main():
         d = {"titulo": t[2], "destaque": t[3], "sub": t[4], "cta": CTA, "fundo": cena.resolve().as_uri(), "produto": "", "ia": ia, "variante": k // 3}
         if not ia:
             d["estilo"] = estilo
+        elif t[0] not in DORME:
+            d["desce"] = 300
         des = [(f"{nome}-1.png", d)] + ([(f"{nome}-story.png", dict(d, formato="story"))] if story else [])
         arte.desenhar(des, pasta)
         return ia, estilo
