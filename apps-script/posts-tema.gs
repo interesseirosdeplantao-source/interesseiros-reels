@@ -11,6 +11,7 @@ const PT_RAW = 'https://raw.githubusercontent.com/interesseirosdeplantao-source/
 const PT_PLANILHA = '1JEWE89RWq_xl0-8z8T4sksQhU451eGzOYmCFEC9MLtk';
 const PT_PASTA = 'Posts de tema (automáticos)';
 const PT_TZ = 'America/Sao_Paulo';
+let PT_MOTIVO = '';
 
 function importarPostTema() {
   const props = PropertiesService.getScriptProperties();
@@ -50,7 +51,7 @@ function importarPostTema() {
     const querStory = p.story && vagasS.length;
     if (!vagas.length && !querStory) return;
     const capa = ptBlob_(pac, p.slides[0]);
-    if (!ptCapaBoa_(capa)) { fora.push(p.tema); return; }
+    if (!ptCapaBoa_(capa)) { fora.push(p.tema + ' (' + PT_MOTIVO + ')'); return; }
     if (vagas.length) {
       const v = vagas.shift();
       const ids = p.slides.map((n, k) => ptSalvar_(pasta, k ? ptBlob_(pac, n) : capa, pac + '-' + n));
@@ -91,7 +92,7 @@ function ptLivre_(d, h) {
   return d.horas.every(x => Math.abs(m(x) - m(h)) >= 150);
 }
 
-function ptBlob_(pac, nome) { return UrlFetchApp.fetch(PT_RAW + pac + '/' + nome).getBlob().setName(nome); }
+function ptBlob_(pac, nome) { return UrlFetchApp.fetch(PT_RAW + (nome.indexOf('/') > 0 ? '' : pac + '/') + nome).getBlob().setName(nome.split('/').pop()); }
 
 function ptSalvar_(pasta, blob, nome) {
   const f = pasta.createFile(blob.copyBlob().setName(nome));
@@ -105,19 +106,31 @@ function ptFila_(fila, linha) { fila.appendRow(linha); }
 function ptCapaBoa_(blob) {
   const chave = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
   const corpo = { contents: [{ role: 'user', parts: [
-    { text: 'Esta arte de Instagram tem uma cena feita por IA. Olhe o animal com atenção: corpo, patas, cabeça, rabo, olhos. ' +
-      'Responda só REPROVADA se houver defeito visível (pata a mais ou a menos, corpo esticado, duplicado, espelhado ou muito gordo, rosto deformado, partes íntimas aparecendo) ou pessoa na cena. Senão, responda só OK.' },
+    { text: 'Esta arte de Instagram tem uma cena com animal. Reprove SÓ se houver um defeito grave, que qualquer pessoa notaria na hora: animal sem cabeça ou sem rosto, ' +
+      'cabeça ou pata claramente a mais, corpo derretido, cortado ou duplicado, partes íntimas bem visíveis, ou uma pessoa na cena. ' +
+      'São normais e NÃO reprovam: cabeça de lado, olhos fechados, pata dobrada ou escondida, parte do corpo atrás de objeto ou do botão amarelo, fundo desfocado. Na dúvida, aprove. ' +
+      'Responda em uma linha: APROVADA ou REPROVADA: motivo em até 8 palavras.' },
     { inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }] }], generationConfig: { temperature: 0 } };
   for (const m of ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
     try {
       const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent',
         { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave }, payload: JSON.stringify(corpo) });
-      if (r.getResponseCode() === 200) return !/REPROVADA/i.test(r.getContentText());
+      if (r.getResponseCode() === 200) {
+        const t = JSON.parse(r.getContentText()).candidates[0].content.parts.map(x => x.text || '').join(' ');
+        PT_MOTIVO = t.slice(0, 90);
+        return !/REPROVADA/i.test(t);
+      }
     } catch (e) { }
     Utilities.sleep(4000);
   }
   ptLog_('capa sem conferência (Gemini fora do ar): ' + blob.getName());
   return true;
+}
+
+/** Teste (não agenda nada): mostra no Log o que a conferência acha das capas do último pacote. */
+function testarCapas() {
+  const res = ['tapete', 'cama', 'brinquedos', 'comedouro', 'arranhador'].map(t => t + ': ' + (ptCapaBoa_(ptBlob_('semana-2026-12-30', 'feed-' + t + '-1.png')) ? 'ok' : 'fora') + ' [' + PT_MOTIVO + ']');
+  ptLog_('teste das capas: ' + res.join(' | '));
 }
 
 /** Rodar UMA vez: desliga os robôs do estilo antigo. Para voltar atrás: trocarParaCatalogo e ativarCarrosselTemas (Code.gs). */
