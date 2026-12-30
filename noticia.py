@@ -83,7 +83,7 @@ def render(n, saida):
     y = alto + 34
     livre = H - rodape - 30 - y
     fr = F("Poppins-Bold.ttf", 36)
-    for tam in (29, 27, 25, 23):  # diminui a letra até caber tudo, sem cortar texto
+    for tam in (37, 34, 31, 29, 27, 25, 23):  # diminui a letra até caber tudo, sem cortar texto
         fx = F("Poppins-Regular.ttf", tam); passo = int(tam * 1.42)
         blocos = [(s.get("rotulo", ""), quebra(d, s.get("texto", ""), fx, W - 200)) for s in secs]
         blocos = [(r, l, 30 + 50 + len(l) * passo + 24) for r, l in blocos]
@@ -112,6 +112,10 @@ def render(n, saida):
     hd = "@interesseirosde_plantao"
     d.text((W - 50 - d.textlength(hd, font=fh), H - rodape + 30), hd, font=fh, fill=BRA)
     img.save(saida, optimize=False)
+    # versão story: mesma arte centralizada, com as cores do topo e do rodapé esticadas
+    st = Image.new("RGB", (1080, 1920), PET)
+    ImageDraw.Draw(st).rectangle([0, 1000, 1080, 1920], fill=LAR)
+    st.paste(img, (0, 285)); st.save(str(saida).replace(".png", "-story.png"))
 
 
 def main():
