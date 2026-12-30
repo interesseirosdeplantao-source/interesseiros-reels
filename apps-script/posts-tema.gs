@@ -123,7 +123,7 @@ const PT_REVISORES = [
 function ptGemini_(texto, blob, modelos) {
   const chave = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
   const corpo = { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }, { text: texto }] }], generationConfig: { temperature: 0 } };
-  for (const m of modelos || ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
+  for (const m of modelos || ['gemini-flash-lite-latest', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     try {
       const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent',
         { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave }, payload: JSON.stringify(corpo) });
@@ -159,10 +159,10 @@ function ptCapaBoa_(blob, ia, modelos) {
 
 /** Teste (não agenda nada). Ruins conhecidas (devem sair): idoso, carrinho, fonte, brinquedos, tapete, cama. Boas: filhote, caro-shopee. */
 function testarCapas() {
-  const s = 'semana-2026-12-30/', lista = ['2026-12-20/1-capa.png', s + 'carrossel-carrinho-1.png', s + 'feed-fonte-1.png', s + 'feed-brinquedos-1.png', s + 'feed-tapete-1.png', s + 'feed-cama-1.png', s + 'carrossel-filhote-1.png', s + 'carrossel-caro-shopee-1.png'];
-  ['gemini-flash-latest', 'gemini-flash-lite-latest'].forEach(m => {
+  const s = 'semana-2026-12-30/', lista = ['2026-12-20/1-capa.png', s + 'carrossel-carrinho-1.png', s + 'feed-fonte-1.png', s + 'feed-brinquedos-1.png', s + 'feed-tapete-1.png', s + 'feed-cama-1.png', s + 'carrossel-filhote-1.png', s + 'carrossel-caro-shopee-1.png', 'semana-2026-12-30-c/feed-cama-1.png', 'semana-2026-12-30-c/feed-transporte-1.png'];
+  ['gemini-flash-lite-latest'].forEach(m => {
     const t0 = Date.now();
-    const res = lista.map(n => { if (Date.now() - t0 > 150000) return n + ': sem tempo'; const ok = ptCapaBoa_(ptBlob_('', n), true, [m]); return n.split('/').pop().replace('.png', '') + ': ' + (ok ? 'OK' : 'FORA') + ' [' + PT_MOTIVO + ']'; });
+    const res = lista.map(n => { if (Date.now() - t0 > 150000) return n + ': sem tempo'; const ok = ptCapaBoa_(ptBlob_('', n), true, [m]); return n.split('/').slice(-2).join('/').replace('semana-2026-', '').replace('.png', '') + ': ' + (ok ? 'OK' : 'FORA') + ' [' + PT_MOTIVO + ']'; });
     ptLog_(m + ' (' + Math.round((Date.now() - t0) / 1000) + 's) ' + res.join(' | '));
   });
 }
