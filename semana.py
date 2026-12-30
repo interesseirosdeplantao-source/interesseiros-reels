@@ -15,7 +15,7 @@ from PIL import Image
 
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ)); sys.path.insert(0, str(RAIZ / "arte"))
-import montar, arte, posts  # noqa: E402
+import montar, arte, posts, pets_fotos  # noqa: E402
 
 CAO, GATO = montar.CAO_IA, montar.GATO_IA
 CAO2 = "a black and white mixed-breed dog (vira-lata)"
@@ -177,7 +177,17 @@ def main():
     def capa(t, nome, story):
         k = est["estilo"]; est["estilo"] += 1
         estilo = ESTILOS[k % len(ESTILOS)]; ia = estilo == "foto"; cena = tmp / f"{nome}.jpg"
-        if a.teste:
+        # tema de cachorro: metade das vezes usa foto dos pets da casa (crua ou com fundo novo; pedido da Mariana 30/12)
+        proprias = pets_fotos.USOS.get(t[0]) if not ia and t[1] == "cao" else None
+        if proprias:
+            est["propria"] = est.get("propria", 0) + 1
+            if est["propria"] % 2 == 0:
+                proprias = None
+        if proprias:
+            foto, fundo = proprias[(est["propria"] // 2) % len(proprias)]; fx = estilo == "faixa"
+            pets_fotos.montar_foto(foto, fundo, *((1080, 820) if fx else (800, 640)), cena, k, 80 if fx else 0)
+            cena_st = tmp / f"{nome}-st.jpg"; pets_fotos.montar_foto(foto, fundo, *((1080, 1090) if fx else (860, 760)), cena_st, k, 80 if fx else 0)
+        elif a.teste:
             Image.new("RGB", (1088, 1360), (190, 160, 130)).save(cena)
         elif ia:
             fundo_ia(t, cena)
@@ -189,11 +199,13 @@ def main():
         elif t[0] not in DORME:
             d["desce"] = 300
         ds = dict(d, formato="story")
+        if proprias:
+            ds["fundo"] = cena_st.resolve().as_uri()
         if ia:   # no story, tela cheia deixava o texto em cima do rosto: vai em polaroid ou faixa
             ds["estilo"] = "moldura" if k % 2 else "faixa"; ds["variante"] = k % 4
         des = [(f"{nome}-1.png", d)] + ([(f"{nome}-story.png", ds)] if story else [])
         arte.desenhar(des, pasta)
-        return ia, estilo
+        return ia, estilo, bool(proprias)
 
     itens = []
     for tipo, lista, qtd in (("carrossel", CARROSSEIS, a.carrosseis), ("feed", FEEDS, a.feeds)):
@@ -216,14 +228,14 @@ def main():
                 if len(ok) < 3:
                     raise RuntimeError("menos de 3 produtos")
                 nome = f"{tipo}-{t[0]}"
-                ia, estilo = capa(t, nome, tipo == "feed")
+                ia, estilo, propria = capa(t, nome, tipo == "feed")
                 slides = [f"{nome}-1.png"]
                 if tipo == "carrossel":
                     for k, (p, foto) in enumerate(ok, 1):
                         posts.slide_produto(foto, p["nome"], loja_txt(p), k, pasta / f"{nome}-{k + 1}.png", tmp)
                         slides.append(f"{nome}-{k + 1}.png")
                 prods = [p for p, _ in ok]; est["usados"] += [p["id"] for p in prods]
-                itens.append({"tipo": tipo, "tema": t[0], "estilo": estilo, "ia": ia, "titulo": t[2], "slides": slides, "legenda": legenda(t, prods),
+                itens.append({"tipo": tipo, "tema": t[0], "estilo": estilo, "ia": ia, "revisar": not propria, "titulo": t[2], "slides": slides, "legenda": legenda(t, prods),
                               "story": f"{nome}-story.png" if tipo == "feed" else ""})
                 feitos += 1; print("ok", nome, estilo)
             except Exception as e:
