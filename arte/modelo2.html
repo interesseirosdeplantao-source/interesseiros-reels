@@ -44,6 +44,12 @@ html,body{width:var(--w);height:var(--h);overflow:hidden}
 #dica .pe{position:absolute;left:66px;right:66px;bottom:var(--pb);display:flex;justify-content:space-between;align-items:center}
 #dica .pil{font-size:31px;padding:18px 36px;background:#0E4D5C;color:#FFF6EA}
 #dica .arroba{color:#0E4D5C;font-size:24px}
+#dica.st h1{font-size:92px}
+#dica.st .cards{gap:30px}
+#dica.st .c{padding:46px 38px}
+#dica.st .n{width:96px;height:96px;font-size:60px}
+#dica.st .c b{font-size:48px}
+#dica.st .c span{font-size:36px}
 </style></head><body><div id="arte"></div><script>
 function marca(t,alvo){return t.split(' ').map(w=>w.toLowerCase().replace(/[.,!?:]/g,'')===(alvo||'').toLowerCase()?'<span class="d">'+w+'</span>':w).join(' ')}
 function montar(d){
@@ -54,15 +60,15 @@ function montar(d){
  if(d.estilo==='faixa'){
   const P=[['#0E4D5C','#FFF6EA','#FFC93C','#FFC93C','#F26B1D','#fff'],['#F26B1D','#fff','#1F2A2E','#FFF1C9','#FFC93C','#1F2A2E'],['#FFC93C','#0E4D5C','#D9480F','#1F2A2E','#0E4D5C','#FFF6EA'],['#BFE3F2','#0E4D5C','#D9480F','#1F2A2E','#F26B1D','#fff']][v%4];
   set({bg:P[0],cor:P[1],dest:P[2],subc:P[3],pil:P[4],pilc:P[5],fh:s?1090:820,tt:d.titulo.length>30?92:106,pb:s?290:58});
-  a.innerHTML='<div id="faixa">'+foto+'<svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0 50 C180 0 330 0 540 42 S900 92 1080 34 V90 H0Z" fill="'+P[0]+'"/></svg><div class="txt"><h1>'+marca(d.titulo,d.destaque)+'</h1><div class="sub">'+d.sub+'</div></div><div class="pil">ofertas no grupo: link na bio 📲</div><div class="arroba">@interesseirosde_plantao</div>'+selo+'</div>';
+  a.innerHTML='<div id="faixa">'+foto+'<svg viewBox="0 0 1080 90" preserveAspectRatio="none"><path d="M0 50 C180 0 330 0 540 42 S900 92 1080 34 V90 H0Z" fill="'+P[0]+'"/></svg><div class="txt"><h1>'+marca(d.titulo,d.destaque)+'</h1><div class="sub">'+d.sub+'</div></div><div class="pil">'+(d.pil||'ofertas no grupo: link na bio 📲')+'</div><div class="arroba">@interesseirosde_plantao</div>'+selo+'</div>';
  } else if(d.estilo==='moldura'){
   const P=[['#D6ECF7','#FFC93C'],['#FFF6EA','#FFC93C'],['#FFE3D3','#FFC93C'],['#DDEFE3','#FFC93C']][v%4];
   set({bg:P[0],marca:P[1],topo:s?270:66,tt:d.titulo.length>28?72:82,py:s?590:350,pw:s?860:800,ph:s?760:640,pb:s?290:54});
-  a.innerHTML='<div id="moldura"><div class="txt"><h1>'+marca(d.titulo,d.destaque)+'</h1></div><div class="pol"><div class="fita"></div>'+foto+'<div class="sub">'+d.sub+'</div></div><div class="pil">ofertas no grupo: link na bio 📲</div>'+selo+'</div>';
+  a.innerHTML='<div id="moldura"><div class="txt"><h1>'+marca(d.titulo,d.destaque)+'</h1></div><div class="pol"><div class="fita"></div>'+foto+'<div class="sub">'+d.sub+'</div></div><div class="pil">'+(d.pil||'ofertas no grupo: link na bio 📲')+'</div>'+selo+'</div>';
  } else {
   const N=['#F26B1D','#0E4D5C','#E09F00','#2E8B6B'][v%4];
   set({bg:['#FFF6EA','#EAF5FA'][v%2],num:N,topo:s?290:72,pb:s?290:60});
-  a.innerHTML='<div id="dica"><div class="kic">DICA DO PLANTÃO</div><h1>'+marca(d.titulo,d.destaque)+'</h1><div class="cards">'+d.itens.map((x,i)=>'<div class="c"><div class="n">'+(i+1)+'</div><div><b>'+x[0]+'</b><span>'+x[1]+'</span></div></div>').join('')+'</div><div class="pe"><div class="pil">salva pra não esquecer 🔖</div><div class="arroba">@interesseirosde_plantao</div></div></div>';
+  a.innerHTML='<div id="dica" class="'+(s?'st':'')+'"><div class="kic">DICA DO PLANTÃO</div><h1>'+marca(d.titulo,d.destaque)+'</h1><div class="cards">'+d.itens.map((x,i)=>'<div class="c"><div class="n">'+(i+1)+'</div><div><b>'+x[0]+'</b><span>'+x[1]+'</span></div></div>').join('')+'</div><div class="pe"><div class="pil">'+(s?'manda pra quem tem pet 💛':'salva pra não esquecer 🔖')+'</div><div class="arroba">@interesseirosde_plantao</div></div></div>';
  }
 }
 </script></body></html>
