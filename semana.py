@@ -20,7 +20,7 @@ import montar, arte, posts  # noqa: E402
 CAO, GATO = montar.CAO_IA, montar.GATO_IA
 CAO2 = "a black and white mixed-breed dog (vira-lata)"
 CTA = "as ofertas estão no grupo:\nlink na bio 📲"
-POSE = ", the animal is lying down or sitting in a side view so that the belly is not visible"
+POSE = ", the animal is lying down or sitting in a side view, the head and face are clearly visible and in focus, belly and groin hidden by fluffy fur"
 EXTRA = ", the upper 40% of the frame is a calm softly blurred wall, subject in the lower half"
 DECOR = r"cama|caminha|fonte|arranhador|elevado|toca|casinha|nicho|madeira"
 
@@ -44,12 +44,12 @@ FEEDS = [
     ("arranhador", "gato", "salve o seu sofá", "sofá", "o gato arranha onde pode 😼", r"arranhador", GATO + " stretching next to a tall sisal scratching post beside a cream sofa", "Arranhador é o melhor amigo do seu sofá:", ""),
     ("fonte", "gato", "seu gato bebe pouca água?", "água", "água corrente ajuda 💧", r"fonte|bebedouro", GATO + " next to a modern ceramic pet water fountain on the kitchen floor", "Muito gato prefere água corrente. Dá uma olhada:", ""),
     ("cama", "cao", "ele merece dormir melhor", "dormir", "olha essas caminhas 😴", r"\bcama|caminha|colchonete|almofada", CAO2 + " sleeping on an elegant grey pet bed with a light blanket", "Caminha nova, soneca garantida:", ""),
-    ("racao", "ambos", "a ração acabou de novo?", "ração", "estoque sem susto 🛒", r"racao", CAO + " sitting next to a full ceramic bowl of kibble in a sunny kitchen", "Antes que o pote fique vazio:", ""),
+    ("racao", "cao", "a ração acabou de novo?", "ração", "estoque sem susto 🛒", r"racao", CAO + " sitting next to a full ceramic bowl of kibble in a sunny kitchen", "Antes que o pote fique vazio:", ""),
     ("areia", "gato", "caixinha sem cheiro existe", "cheiro", "gateiros, confiem 😹", r"\bareia|granulado|caixa de areia", GATO + " sitting next to a clean modern covered litter box in a bright laundry room", "Pra caixinha ficar em ordem:", ""),
     ("passeio", "cao", "passeio mais tranquilo", "passeio", "tudo pronto pra rua 🦮", r"\bguia|peitoral|coleira", CAO + " wearing a colorful harness and leash, lying by the apartment front door", "Pra sair sem aperto:", ""),
-    ("petisco", "ambos", "quem resiste a essa carinha?", "carinha", "petiscos pra mimar 🦴", r"petisco|snack|biscoito|bifinho|sache", CAO2 + " with big begging eyes next to a small jar of treats on a low coffee table", "Pra mimar sem exagero:", ""),
+    ("petisco", "cao", "quem resiste a essa carinha?", "carinha", "petiscos pra mimar 🦴", r"petisco|snack|biscoito|bifinho|sache", CAO2 + " with big begging eyes next to a small jar of treats on a low coffee table", "Pra mimar sem exagero:", ""),
     ("tapete", "cao", "xixi fora do lugar?", "xixi", "tem jeito, sim 🙏", r"tapete higienico|tapete sanitario|educador|fralda", "a cute caramel mixed-breed puppy (vira-lata) lying next to a clean white pee pad in a bright apartment", "Pra ajudar no treino do xixi:", ""),
-    ("comedouro", "cao", "ele come rápido demais?", "rápido", "o comedouro certo ajuda 🐢", r"comedouro|lento|tigela", CAO + " next to a slow-feeder bowl with kibble on a wooden kitchen floor", "Pra hora da comida ficar mais calma:", ""),
+    ("comedouro", "cao", "ele come rápido demais?", "rápido", "o comedouro certo ajuda 🐢", r"\blento|antivoracidade|labirinto|lamber|lambedor", CAO + " next to a slow-feeder bowl with kibble on a wooden kitchen floor", "Pra hora da comida ficar mais calma:", ""),
     ("escova", "ambos", "pelo pela casa toda?", "pelo", "a escova certa resolve ✨", r"escova|rasqueadeira|removedor de pelo|tira pelo|luva", GATO + " lying relaxed on a rug next to a pet grooming brush", "Menos pelo no sofá, mais carinho:", ""),
     ("transporte", "gato", "o gato vai junto?", "gato", "sem drama na caixinha 😼", r"transporte|mochila|bolsa", GATO + " sitting calmly inside an open pet travel carrier in a cozy living room", "Pra levar o gato com conforto:", ""),
     ("rotina", "ambos", "menos trabalho, mais carinho", "carinho", "a rotina agradece ⏰", r"automatico|alimentador|dispenser|bebedouro|fonte", CAO2 + " lying next to an automatic pet feeder in a modern kitchen", "Achados que facilitam o dia a dia:", ""),
