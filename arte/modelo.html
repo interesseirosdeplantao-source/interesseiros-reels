@@ -11,7 +11,7 @@ html,body{width:var(--w);height:var(--h);overflow:hidden;background:#222}
 #sombra{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,12,6,.62) 0%,rgba(20,12,6,.35) 28%,rgba(0,0,0,0) 48%,rgba(0,0,0,0) 72%,rgba(20,12,6,.35) 100%)}
 #topo{position:absolute;z-index:3;left:70px;right:70px;top:var(--topo)}
 #titulo{font-family:Oswald;font-weight:600;font-size:var(--tt);line-height:1.0;color:#fff;letter-spacing:-1px;text-shadow:0 3px 18px rgba(0,0,0,.25)}
-#titulo .d{position:relative;display:inline-block}
+#titulo .d{position:relative;display:inline-block;margin:0 .16em}
 #sub{margin-top:14px;font-family:Caveat,'Noto Color Emoji';font-weight:700;font-size:var(--st);color:#FFC93C;text-shadow:0 2px 10px rgba(0,0,0,.3)}
 #produto{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--pb);max-width:var(--pw);max-height:var(--ph);filter:drop-shadow(0 26px 22px rgba(0,0,0,.35))}
 #pilula{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--cb);width:var(--cw);background:#FFCF3F;border-radius:999px;padding:22px 40px;text-align:center;
@@ -27,10 +27,11 @@ svg.circ{position:absolute;overflow:visible;pointer-events:none;z-index:2}
 </div>
 <script>
 function montar(d){
-  const reel = d.formato === 'reel';
+  const story = d.formato === 'story', reel = d.formato === 'reel' || story;
   const R = document.documentElement.style;
   const v = reel ? {w:1080,h:1920,topo:280,tt:124,st:66,pb:780,pw:'78%',ph:'560px',cb:610,cw:'86%',ct:38}
                  : {w:1080,h:1350,topo:90,tt:118,st:64,pb:190,pw:'72%',ph:'520px',cb:56,cw:'88%',ct:38};
+  if (story) v.cb = 270;
   for (const k in v) R.setProperty('--'+k, typeof v[k]==='number' ? v[k]+'px' : v[k]);
   document.getElementById('fundo').style.backgroundImage = 'url("'+d.fundo+'")';
   const p = document.getElementById('produto');

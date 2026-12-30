@@ -83,7 +83,7 @@ def desenhar(itens, pasta):
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         for nome, d in itens:
-            w, h = (1080, 1920) if d.get("formato") == "reel" else (1080, 1350)
+            w, h = (1080, 1920) if d.get("formato") in ("reel", "story") else (1080, 1350)
             pg = b.new_page(viewport={"width": w, "height": h})
             pg.goto((RAIZ / "modelo.html").as_uri())
             pg.evaluate("async d => { await Promise.all([document.fonts.load('600 100px Oswald'), document.fonts.load('700 60px Caveat'), document.fonts.load('600 40px Poppins')]); await document.fonts.ready; montar(d); }", d)
