@@ -152,19 +152,19 @@ def main():
         cat = montar.ler_catalogo(os.environ["CATALOGO_CSV"])
 
     est.setdefault("dica", 0); est.setdefault("estilo", 0); est.setdefault("fotos", [])
-    # rodízio de estilos: "foto" (tela cheia, cena de IA) entra 1 em cada 3; os outros usam foto real
-    ESTILOS = ["faixa", "moldura", "foto"]
+    # rodízio de estilos: "foto" (tela cheia, cena de IA) entra 1 em cada 5; os outros usam foto real
+    ESTILOS = ["faixa", "moldura", "faixa", "foto", "moldura"]   # a Mariana ama faixa e polaroid (30/12)
 
     def capa(t, nome, story):
         k = est["estilo"]; est["estilo"] += 1
-        estilo = ESTILOS[k % 3]; ia = estilo == "foto"; cena = tmp / f"{nome}.jpg"
+        estilo = ESTILOS[k % len(ESTILOS)]; ia = estilo == "foto"; cena = tmp / f"{nome}.jpg"
         if a.teste:
             Image.new("RGB", (1088, 1360), (190, 160, 130)).save(cena)
         elif ia:
             fundo_ia(t, cena)
         else:
             foto_real(t, cena, est["fotos"])
-        d = {"titulo": t[2], "destaque": t[3], "sub": t[4], "cta": CTA, "fundo": cena.resolve().as_uri(), "produto": "", "ia": ia, "variante": k // 3}
+        d = {"titulo": t[2], "destaque": t[3], "sub": t[4], "cta": CTA, "fundo": cena.resolve().as_uri(), "produto": "", "ia": ia, "variante": [1, 0, 2, 1, 3, 0][k % 6] if estilo == "faixa" else k}
         if not ia:
             d["estilo"] = estilo
         elif t[0] not in DORME:

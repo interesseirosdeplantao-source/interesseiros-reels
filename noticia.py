@@ -61,6 +61,7 @@ def render(n, saida):
     ft = F("Poppins-Bold.ttf", 70)
     fs = F("Poppins-SemiBold.ttf", 31)
     tl = quebra(d, n["titulo"], ft, W - 130)[:3]
+    fonte_txt = n.get("local", "")
     sl = quebra(d, n.get("subtitulo", ""), fs, W - 130)[:2]
     alto = 96 + 40 + 64 + 30 + len(tl) * 84 + 20 + len(sl) * 44 + 40
     d.rectangle([0, 96, W, alto], fill=PET)
@@ -120,19 +121,22 @@ def render(n, saida):
 
 def main():
     if len(sys.argv) > 1:
-        n = json.load(open(sys.argv[1], encoding="utf-8"))
+        j = json.load(open(sys.argv[1], encoding="utf-8"))
     else:
         url = "https://drive.google.com/uc?export=download&id=" + os.environ["NOTICIA_JSON_ID"]
-        n = json.loads(urllib.request.urlopen(url, timeout=60).read().decode("utf-8"))
-    if not n.get("titulo") or not n.get("data"):
-        print("sem notícia nova"); return
-    dd, mm, aa = n["data"].split("/")
-    destino = RAIZ / "noticias" / f"{aa}-{mm}-{dd}.png"
-    if destino.exists():
-        print("já feita", destino.name); return
-    destino.parent.mkdir(exist_ok=True)
-    render(n, destino)
-    print("ok", destino.name)
+        j = json.loads(urllib.request.urlopen(url, timeout=60).read().decode("utf-8"))
+    for n in j.get("lista") or [j]:   # vários eventos por dia
+        try:
+            if not n.get("titulo") or not n.get("data"):
+                continue
+            dd, mm, aa = n["data"].split("/")
+            destino = RAIZ / "noticias" / f"{n.get('arquivo') or f'{aa}-{mm}-{dd}'}.png"
+            if destino.exists():
+                print("já feita", destino.name); continue
+            destino.parent.mkdir(exist_ok=True)
+            render(n, destino); print("ok", destino.name)
+        except Exception as e:
+            print("falhou", n.get("titulo"), e, file=sys.stderr)
 
 
 if __name__ == "__main__":
