@@ -85,8 +85,8 @@ def desenhar(itens, pasta):
         for nome, d in itens:
             w, h = (1080, 1920) if d.get("formato") in ("reel", "story") else (1080, 1350)
             pg = b.new_page(viewport={"width": w, "height": h})
-            pg.goto((RAIZ / "modelo.html").as_uri())
-            pg.evaluate("async d => { await Promise.all([document.fonts.load('600 100px Oswald'), document.fonts.load('700 60px Caveat'), document.fonts.load('600 40px Poppins')]); await document.fonts.ready; montar(d); }", d)
+            pg.goto((RAIZ / ("modelo2.html" if d.get("estilo") in ("faixa", "moldura", "dica") else "modelo.html")).as_uri())
+            pg.evaluate("async d => { await Promise.all([document.fonts.load('600 100px Oswald'), document.fonts.load('700 60px Caveat'), document.fonts.load('600 40px Poppins'), document.fonts.load('700 40px Poppins'), document.fonts.load('400 40px Poppins'), document.fonts.load('800 40px Baloo').catch(() => 0)]); await document.fonts.ready; montar(d); }", d)
             pg.wait_for_timeout(600)
             pg.locator("#arte").screenshot(path=str(pasta / nome))
             pg.close()
