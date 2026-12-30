@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reels com vídeos reais dos pets da casa dentro dos estilos "faixa" e "moldura" (polaroid) do modelo2.html.
+"""Reels com vídeos reais dos pets da casa em dois formatos: "meme" (tela cheia) e "polaroid" (venda).
 Uso: python reels_pets.py <pasta dos vídeos> <pasta de saída>. Sem som: a música entra no Metricool."""
 import subprocess, sys, tempfile
 from pathlib import Path
@@ -7,16 +7,31 @@ from PIL import Image
 import numpy as np
 
 RAIZ = Path(__file__).resolve().parent
-PIL_TXT = "comenta QUERO 💬"
-# nome, vídeo, estilo, variante, altura do corte (0 = topo, 1 = base), [(título, palavra, frase à mão, [(início, fim), ...]), ...]
+CHAMADA = "clique na bio ou comenta QUERO 💬"
+# Aprendido em 30/12 olhando os Reels de pet que mais rodam no Instagram:
+#   "meme"     = humor: vídeo em TELA CHEIA, piada curta em letra branca com contorno preto, sem moldura e sem venda na tela.
+#   "polaroid" = venda: vídeo na polaroid, título em cima e a oferta embaixo.
+# nome, vídeo, estilo, variante, altura do corte (0 = topo, 1 = base),
+# partes: [(título, palavra marcada ou posição do texto "topo"/"base", frase à mão, oferta, [(início, fim), ...]), ...]
 ROTEIROS = [
-    ("janela", "janela.mp4", "faixa", 1, .62, [("meu copiloto favorito", "copiloto", "vidro aberto e ventinho 🌬️", [(0, 9.4)])]),
-    ("caminha", "caminha.mp4", "faixa", 3, .5, [("ele tem caminha e dorme no chão", "chão", "todo dia isso 😅", [(0.3, 3.9)]),
-                                              ("até que uma hora ele lembra dela", "lembra", "caminha aprovada 😴", [(18.9, 27.5)])]),
-    ("piratinha", "piratinha.mp4", "moldura", 1, .42, [("hora do lanche do estagiário", "lanche", "favor não incomodar 🦴", [(6, 10), (11, 16)])]),
-    ("colega", "roupa.mp4", "faixa", 2, .3, [("meu colega de estudos é assim", "colega", "foco total… na patinha 😂", [(1, 7.8), (13.2, 14.8)])]),
-    ("banho", "elevador.mp4", "moldura", 0, .3, [("voltando do banho e tosa", "banho", "cheiroso e de lencinho 💙", [(4.7, 6.7), (11.4, 13), (9.2, 10.8), (22, 23.2)])]),
+    ("frango", "janela.mp4", "meme", 0, .5, [("eu depois que ela comeu\no frango INTEIRO\ne nem me ofereceu", "topo", "", "", [(0, 9.4)])]),
+    ("petisco", "roupa.mp4", "meme", 0, .5, [("se acabar o dinheiro\neu vou ter que caçar", "topo", "", "", [(1, 4.6)]),
+                                               ("e eu nem sei\nonde mora o petisco de frango", "topo", "", "", [(4.6, 7.8), (13.2, 14.8)])]),
+    ("caminha", "caminha.mp4", "meme", 0, .5, [("eu: comprei a caminha\nmais fofa da loja\n\nele:", "topo", "", "", [(0.3, 4.1)]),
+                                                 ("quando eu falo\nque vou devolver:", "topo", "", "", [(18.9, 26.5)])]),
+    ("piratinha", "piratinha.mp4", "polaroid", 1, .42, [("hora do lanche do estagiário", "lanche", "favor não incomodar 🦴", "petiscos pra pet com desconto", [(6, 10), (11, 16)])]),
+    ("banho", "elevador.mp4", "polaroid", 0, .3, [("voltando do banho e tosa", "banho", "cheiroso e de lencinho 💙", "produtos pra manter seu pet cheiroso a semana toda", [(4.7, 6.7), (11.4, 13), (9.2, 10.8), (22, 23.2)])]),
 ]
+
+
+def camada_meme(texto, onde, destino, pw):
+    """Texto nativo do Instagram: branco, negrito, contorno preto."""
+    pg = pw.new_page(viewport={"width": 1080, "height": 1920})
+    pos = "top:240px" if onde == "topo" else "bottom:520px"
+    html = destino.with_suffix(".html"); html.write_text(f"""<meta charset="utf-8"><style>@font-face{{font-family:P;src:url({(RAIZ / 'fontes/Poppins-Bold.ttf').as_uri()})}}
+      body{{margin:0;background:transparent}}div{{position:absolute;left:70px;right:70px;{pos};text-align:center;font:700 60px/1.24 P;color:#fff;white-space:pre-line;
+      -webkit-text-stroke:11px #000;paint-order:stroke fill;text-shadow:0 4px 14px rgba(0,0,0,.45)}}</style><div>{texto}</div>""", encoding="utf-8"); pg.goto(html.resolve().as_uri())
+    pg.wait_for_timeout(500); pg.screenshot(path=str(destino), omit_background=True); pg.close()
 
 
 def camada(d, destino, pw):
@@ -26,8 +41,9 @@ def camada(d, destino, pw):
         pg = pw.new_page(viewport={"width": 1080, "height": 1920})
         pg.goto((RAIZ / "arte/modelo2.html").as_uri())
         pg.evaluate("async d => { await Promise.all(['700 60px Caveat','600 40px Poppins','700 40px Poppins','800 40px Baloo'].map(f=>document.fonts.load(f))); montar(d); }", d)
-        pg.add_style_tag(content=f".foto{{background:{cor}!important}} :root{{--pb:400px!important}} #arte{{--pb:400px}}"
-                         + ("#moldura .txt{top:200px!important}#moldura .pol{top:470px!important}" if d["estilo"] == "moldura" else ""))
+        pg.add_style_tag(content=f".foto{{background:{cor}!important}} #arte{{--pb:350px}} #moldura .txt{{top:170px!important}} #moldura .pol{{top:410px!important}} "
+                         "#oferta{position:absolute;left:80px;right:80px;top:1345px;text-align:center;font:700 50px/1.22 Poppins,'Noto Color Emoji';color:#F26B1D}")
+        pg.evaluate("t => { const o = document.createElement('div'); o.id = 'oferta'; o.textContent = t; document.getElementById('moldura').appendChild(o); }", d["oferta"])
         pg.wait_for_timeout(500); p = destino.with_suffix(f".{len(ims)}.png"); pg.screenshot(path=str(p)); pg.close()
         ims.append(np.asarray(Image.open(p).convert("RGB")).astype(float))
     a = 1 - np.clip((ims[1] - ims[0]).max(axis=2) / 255, 0, 1)
@@ -41,12 +57,15 @@ def main(orig, saida):
     with sync_playwright() as p, tempfile.TemporaryDirectory() as t:
         t = Path(t); nav = p.chromium.launch()
         for nome, vid, estilo, var, alt, partes in ROTEIROS:
-            dur = sum(b - a for q in partes for a, b in q[3]); taxa = min(4000, int(3300 * 8 / dur))   # até ~3,4 MB
+            dur = sum(b - a for q in partes for a, b in q[4]); taxa = min(4000, int(3300 * 8 / dur))   # até ~3,4 MB
             segs = []
-            box = (1080, 1100, 0, 0) if estilo == "faixa" else (930, 880, 75, 440)
-            for i, (tit, dest, sub, cortes) in enumerate(partes):
+            box = (1080, 1920, 0, 0) if estilo == "meme" else (930, 880, 75, 380)
+            for i, (tit, dest, sub, oferta, cortes) in enumerate(partes):
                 cam = t / f"{nome}{i}.png"
-                camada({"estilo": estilo, "titulo": tit, "destaque": dest, "sub": sub, "pil": PIL_TXT, "fundo": "", "ia": False, "variante": var, "formato": "story"}, cam, nav)
+                if estilo == "meme":
+                    camada_meme(tit, dest, cam, nav)
+                else:
+                    camada({"estilo": "moldura", "titulo": tit, "destaque": dest, "sub": sub, "pil": CHAMADA, "oferta": oferta, "fundo": "", "ia": False, "variante": var, "formato": "story"}, cam, nav)
                 for a, b in cortes:
                     s = t / f"{nome}{len(segs)}.mp4"; w, h, x, y = box
                     subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(a), "-t", str(b - a), "-i", str(orig / vid), "-loop", "1", "-i", str(cam), "-filter_complex",
