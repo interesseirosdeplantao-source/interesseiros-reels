@@ -124,7 +124,7 @@ def main():
         j = json.load(open(sys.argv[1], encoding="utf-8"))
     else:
         url = "https://drive.google.com/uc?export=download&id=" + os.environ["NOTICIA_JSON_ID"]
-        j = json.loads(urllib.request.urlopen(url, timeout=60).read().decode("utf-8"))
+        j = json.loads(urllib.request.urlopen(url, timeout=60).read().decode("utf-8").replace("toxidade", "toxicidade"))
     for n in j.get("lista") or [j]:   # vários eventos por dia
         try:
             if not n.get("titulo") or not n.get("data"):
