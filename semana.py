@@ -133,9 +133,28 @@ def legenda(t, prods):
             f"#interesseirosdeplantao #achadinhospet #ofertapet #promocaopet {esp}")
 
 
+# (título, palavra marcada, frase à mão)
+PETS = [
+    ("cadê a foto do seu pet?", "foto", "ele pode aparecer aqui 💛"),
+    ("procura-se modelo de 4 patas", "modelo", "cachê: muito carinho 🦴"),
+    ("qual é o nome do seu pet?", "nome", "conta pra gente 💬"),
+    ("quem manda aí na sua casa?", "manda", "manda a foto do chefe 😎"),
+    ("seu pet merece fama", "fama", "manda a foto na DM 📸"),
+    ("qual o apelido mais doido dele?", "apelido", "aqui tem uns 10 😂"),
+    ("mostra a carinha dele!", "carinha", "estamos curiosos 👀"),
+    ("pet da semana pode ser o seu", "semana", "manda a foto na DM 🐾"),
+]
+
+
+def story_pet(k, fotos):
+    t = PETS[k % len(PETS)]; f = fotos[(k + k // len(PETS)) % len(fotos)]
+    return {"estilo": "faixa" if k % 3 == 2 else "moldura", "titulo": t[0], "destaque": t[1], "sub": t[2], "pil": "responda este story 💬",
+            "fundo": f.resolve().as_uri(), "ia": False, "variante": k % 4, "formato": "story"}
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--carrosseis", type=int, default=4); ap.add_argument("--feeds", type=int, default=9); ap.add_argument("--dicas", type=int, default=3)
+    ap.add_argument("--carrosseis", type=int, default=4); ap.add_argument("--feeds", type=int, default=9); ap.add_argument("--dicas", type=int, default=3); ap.add_argument("--pets", type=int, default=1)
     ap.add_argument("--teste", action="store_true")
     a = ap.parse_args()
     hoje = dt.date.today().isoformat()
@@ -169,7 +188,10 @@ def main():
             d["estilo"] = estilo
         elif t[0] not in DORME:
             d["desce"] = 300
-        des = [(f"{nome}-1.png", d)] + ([(f"{nome}-story.png", dict(d, formato="story"))] if story else [])
+        ds = dict(d, formato="story")
+        if ia:   # no story, tela cheia deixava o texto em cima do rosto: vai em polaroid ou faixa
+            ds["estilo"] = "moldura" if k % 2 else "faixa"; ds["variante"] = k % 4
+        des = [(f"{nome}-1.png", d)] + ([(f"{nome}-story.png", ds)] if story else [])
         arte.desenhar(des, pasta)
         return ia, estilo
 
@@ -214,10 +236,16 @@ def main():
         base = {"estilo": "dica", "titulo": d[1], "destaque": d[2], "itens": d[3], "variante": k, "fundo": ""}
         arte.desenhar([(f"{nome}-1.png", base), (f"{nome}-story.png", dict(base, formato="story"))], pasta)
         novas.append({"tipo": "feed", "tema": nome, "estilo": "dica", "ia": False, "revisar": False, "titulo": d[1], "slides": [f"{nome}-1.png"], "legenda": dicas.legenda(d), "story": f"{nome}-story.png"})
+    # stories "seu pet aqui" (1 por semana, sábado 18h; pedido da Mariana 30/12): perguntas com foto real dos pets da casa (pasta fotos-pets)
+    est.setdefault("pet", 0); fotos = sorted((RAIZ / "fotos-pets").glob("*.jpg")); pets = []
+    for _ in range(a.pets):
+        k = est["pet"]; est["pet"] += 1; nome = f"pet-{k % len(PETS)}-story.png"
+        arte.desenhar([(nome, story_pet(k, fotos))], pasta)
+        pets.append({"tipo": "pet", "tema": "seu pet aqui", "revisar": False, "titulo": PETS[k % len(PETS)][0], "slides": [], "legenda": "", "story": nome})
     car = [i for i in itens if i["tipo"] == "carrossel"]; fee = [i for i in itens if i["tipo"] == "feed"]; mix = []
     while fee or novas:
         mix += fee[:2]; fee = fee[2:]; mix += novas[:1]; novas = novas[1:]
-    itens = car + mix
+    itens = car + mix + pets
     if not itens:
         sys.exit("nenhum post saiu")
     est["usados"] = est["usados"][-400:]; est["fotos"] = est["fotos"][-300:]

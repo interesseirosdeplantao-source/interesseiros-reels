@@ -50,12 +50,11 @@ def titulo_colorido(d, linhas, f, x, y, destaque, alt):
 
 
 def chamada(local):
-    """"NITERÓI · RJ" -> "ATENÇÃO, NITERÓI/RJ!"; se for o estado todo, só o nome."""
+    """Ex.: NITERÓI · RJ vira ATENÇÃO, NITERÓI! (só o nome, sem a sigla do estado; Mariana, 30/12)."""
     p = [x.strip() for x in str(local).upper().split("·") if x.strip()]
     if not p:
         return "ATENÇÃO, TUTORES!"
-    estados = {"GOIÁS", "PARANÁ", "BAHIA", "CEARÁ", "MINAS GERAIS", "ESPÍRITO SANTO", "SANTA CATARINA", "RIO GRANDE DO SUL", "RIO GRANDE DO NORTE", "MATO GROSSO", "MATO GROSSO DO SUL", "PERNAMBUCO", "PARAÍBA", "ALAGOAS", "SERGIPE", "PIAUÍ", "MARANHÃO", "PARÁ", "AMAPÁ", "AMAZONAS", "RORAIMA", "RONDÔNIA", "ACRE", "TOCANTINS", "DISTRITO FEDERAL", "BRASIL"}
-    return "ATENÇÃO, " + (p[0] if len(p) < 2 or p[0] in estados else p[0] + "/" + p[1]) + "!"
+    return "ATENÇÃO, " + p[0] + "!"   # só o nome por extenso, sem a sigla do estado (Mariana, 30/12)
 
 
 def render(n, saida):
