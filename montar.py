@@ -365,13 +365,20 @@ def abertura_ia(tema, busca, destino, tmp, versao=None):
     import arte
     especie = especie_da_busca(busca)
     pet = GATO_IA if especie == "gato" else CAO_IA
-    cena = CENAS.get(tema, CENAS["geral"]).format(pet=pet)
-    extra = (", wide shot from a distance, the main subject is placed in the lower-middle of the frame, "
-             "the upper 40% of the frame is a calm softly blurred wall")
-    fundo = arte.cena_ia(cena + extra + ", " + arte.ESTILO, tmp / "cena.jpg", 1080, 1920)
+    # 30/12: só retrato (cabeça e peito) ou enrolado dormindo; corpo inteiro saía deformado
+    objetos = {"arranhador": "the arm of a cream sofa", "fonte": "a ceramic water bowl", "comedouro": "a ceramic bowl of kibble", "brinquedo": "a rope chew toy",
+               "petisco": "a small jar of pet treats", "racao": "a ceramic bowl of kibble", "areia": "a potted plant", "tapete higienico": "a folded white towel",
+               "coleira": "a folded colorful leash", "transporte": "a small suitcase", "shampoo": "a stack of folded towels"}
+    if tema == "cama":
+        cena = f"{pet} curled up asleep in a tight ball on a soft round pet bed, seen from slightly above, face visible and resting on its own paws"
+    else:
+        cena = (f"close-up front portrait of {pet}, only the head, neck and front of the chest are visible, facing the camera with both eyes looking at the viewer, "
+                f"the rest of the body is out of frame, sitting behind {objetos.get(tema, 'a linen cushion')}, cozy warm living room softly blurred behind")
+    fundo = arte.cena_ia(cena + ", the upper 40% of the frame is a calm softly blurred wall, the animal is in the lower half, photorealistic lifestyle photograph, warm natural window light, "
+                         "soft beige, cream and warm wood tones, exactly one animal, natural anatomy, no text, no logos, no people, no hands", tmp / "cena.jpg", 1080, 1920)
     titulo, destaque, sub = versao or TITULOS.get(tema, TITULOS["geral"])[0]
     d = {"titulo": titulo, "destaque": destaque, "sub": sub, "cta": "", "formato": "reel",
-         "fundo": Path(fundo).resolve().as_uri(), "produto": "", "ia": True}
+         "fundo": Path(fundo).resolve().as_uri(), "produto": "", "ia": True, "desce": 0 if tema == "cama" else 420}
     arte.desenhar([(Path(destino).name, d)], Path(destino).resolve().parent)
     return destino
 
