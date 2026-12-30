@@ -3,7 +3,7 @@
 
 Todo domingo gera, em posts/semana-AAAA-MM-DD/:
   - carrosséis: capa (cena de IA + título) + 3 produtos do tema;
-  - posts de uma imagem: cena de IA + título (os produtos vão na legenda);
+  - posts de uma imagem em 3 estilos que se alternam (faixa e moldura com foto real; tela cheia com cena de IA) + dicas em cards;
   - stories 1080x1920 com a mesma cena.
 Saída: semana.json na pasta + posts/semanas.json (índice). O PostsTema.gs confere as capas e põe tudo na fila.
 
@@ -58,6 +58,53 @@ FEEDS = [
 ESP_RX = {"gato": r"\bgat[oa]|felin|\bcat\b", "cao": r"\bcao\b|\bcaes\b|cachorr|canin|\bdog\b"}
 
 
+# Só poses em que a IA quase não erra: retrato (cabeça e peito) ou enrolado dormindo. Nunca corpo inteiro.
+RETRATO = ("close-up front portrait of {pet}, only the head, neck and front of the chest are visible, facing the camera with both eyes looking at the viewer, "
+           "the rest of the body is out of frame, sitting behind {objeto}, cozy warm living room softly blurred behind")
+ENROLADO = "{pet} curled up asleep in a tight ball on a soft round pet bed, seen from slightly above, face visible and resting on its own paws"
+ESTILO_IA = ("photorealistic lifestyle photograph, warm natural window light, soft beige, cream and warm wood tones, shallow depth of field, exactly one animal, "
+             "natural anatomy, no text, no letters, no logos, no watermark, no people, no hands")
+# tema: (objeto da cena de IA, busca de foto real no Pixabay)
+CENA = {
+    "filhote": ("a small chew toy", "puppy cute"), "caro-shopee": ("a linen cushion", "dog bed home"), "carrinho": ("an open plain cardboard box", "dog curious"),
+    "viagem": ("a small suitcase", "dog car travel"), "saude-gato": ("a woven basket", "cat portrait"), "caro-mercado": ("a linen cushion", "cat bed home"),
+    "sozinho": ("a rope toy", "dog waiting window"), "bucal": ("a rope chew toy", "dog smile teeth"), "banho": ("a stack of folded towels", "dog bath"),
+    "casa-limpa": ("a tidy folded blanket", "cat sofa"), "idoso": ("a thick soft blanket", "old dog"), "cantinho": ("a woven basket", "dog blanket home"),
+    "brinquedos": ("a colorful rubber ball", "dog toy ball"), "arranhador": ("the arm of a cream sofa", "cat sofa"), "fonte": ("a ceramic water bowl", "cat drinking water"),
+    "cama": ("a soft blanket", "dog sleeping"), "racao": ("a ceramic bowl of kibble", "dog food bowl"), "areia": ("a potted plant", "cat home"),
+    "passeio": ("a folded colorful leash", "dog leash walk"), "petisco": ("a small jar of dog treats", "dog begging"), "tapete": ("a folded white towel", "puppy floor"),
+    "comedouro": ("a ceramic bowl of kibble", "dog eating"), "escova": ("a wooden pet brush", "cat fluffy"), "transporte": ("a small travel bag", "cat bag"),
+    "rotina": ("a coffee mug on a low table", "dog home morning"), "gateiro": ("a feather toy", "cat playing"),
+}
+DORME = {"cama", "idoso", "caro-shopee", "caro-mercado", "cantinho"}
+GENTE = re.compile(r"woman|man\b|girl|boy|people|person|human|child|kid|lady|owner|family|couple|hand|baby|bride", re.I)
+FORA = re.compile(r"\bai\b|ai generated|generated|illustration|drawing|cartoon|lion|tiger|wolf|fox|wild|leopard|statue|sculpture|shelter|cage|sad|stray|chain|muzzle|toy dog|stuffed|christmas|halloween|snow|horse|bird|monkey", re.I)
+
+
+def foto_real(t, destino, usadas):
+    """Foto de bicho de verdade (Pixabay, uso comercial liberado). Sem gente e sem imagem gerada por IA."""
+    import requests
+    esp = r"\bcat|kitten|feline" if t[1] == "gato" else r"\bdog|puppy|canine"
+    outra = r"\bdog|puppy" if t[1] == "gato" else r"\bcat|kitten"
+    for q in (CENA[t[0]][1], "cat portrait" if t[1] == "gato" else "dog portrait"):
+        r = requests.get("https://pixabay.com/api/", params={"key": os.environ["PIXABAY_KEY"], "q": q, "image_type": "photo", "category": "animals",
+                         "safesearch": "true", "order": "popular", "per_page": 100, "min_width": 1200, "min_height": 1000}, timeout=60)
+        hits = [h for h in r.json().get("hits", []) if h["id"] not in usadas and not h.get("isAiGenerated") and re.search(esp, h["tags"], re.I)
+                and not re.search(outra, h["tags"], re.I) and not GENTE.search(h["tags"]) and not FORA.search(h["tags"]) and h["imageWidth"] / h["imageHeight"] < 1.8]
+        if hits:
+            h = random.choice(hits[:12]); usadas.append(h["id"])
+            Path(destino).write_bytes(requests.get(h["largeImageURL"], headers=arte.UA, timeout=60).content)
+            print("foto real", t[0], h["id"], "|", h["tags"][:80], "|", h["user"])
+            return destino
+    raise RuntimeError("sem foto real")
+
+
+def fundo_ia(t, destino):
+    pet = GATO if t[1] == "gato" else random.choice([CAO, CAO2])
+    pose = (ENROLADO if t[0] in DORME else RETRATO).format(pet=pet, objeto=CENA[t[0]][0])
+    return arte.cena_ia(pose + ", the upper 40% of the frame is a calm softly blurred wall, the animal is in the lower half, " + ESTILO_IA, destino, 1088, 1360)
+
+
 def candidatos(cat, t, usados):
     tid, bicho, busca, loja = t[0], t[1], t[5], t[8]
     out = []
@@ -88,11 +135,11 @@ def legenda(t, prods):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--carrosseis", type=int, default=4); ap.add_argument("--feeds", type=int, default=10)
+    ap.add_argument("--carrosseis", type=int, default=4); ap.add_argument("--feeds", type=int, default=9); ap.add_argument("--dicas", type=int, default=3)
     ap.add_argument("--teste", action="store_true")
     a = ap.parse_args()
     hoje = dt.date.today().isoformat()
-    raiz = RAIZ / ("saida-teste" if a.teste else "posts"); pasta = raiz / f"semana-{hoje}"
+    raiz = RAIZ / ("saida-teste" if a.teste else "posts"); sufixo = os.environ.get("SUFIXO", ""); hoje += sufixo; pasta = raiz / f"semana-{hoje}"
     tmp = raiz / "_tmp"; tmp.mkdir(parents=True, exist_ok=True); pasta.mkdir(parents=True, exist_ok=True)
     est_p = raiz / "estado.json"
     est = json.loads(est_p.read_text()) if est_p.exists() else {"carrossel": 0, "feed": 0, "usados": []}
@@ -104,6 +151,26 @@ def main():
     else:
         cat = montar.ler_catalogo(os.environ["CATALOGO_CSV"])
 
+    est.setdefault("dica", 0); est.setdefault("estilo", 0); est.setdefault("fotos", [])
+    # rodízio de estilos: "foto" (tela cheia, cena de IA) entra 1 em cada 3; os outros usam foto real
+    ESTILOS = ["faixa", "moldura", "foto"]
+
+    def capa(t, nome, story):
+        k = est["estilo"]; est["estilo"] += 1
+        estilo = ESTILOS[k % 3]; ia = estilo == "foto"; cena = tmp / f"{nome}.jpg"
+        if a.teste:
+            Image.new("RGB", (1088, 1360), (190, 160, 130)).save(cena)
+        elif ia:
+            fundo_ia(t, cena)
+        else:
+            foto_real(t, cena, est["fotos"])
+        d = {"titulo": t[2], "destaque": t[3], "sub": t[4], "cta": CTA, "fundo": cena.resolve().as_uri(), "produto": "", "ia": ia, "variante": k // 3}
+        if not ia:
+            d["estilo"] = estilo
+        des = [(f"{nome}-1.png", d)] + ([(f"{nome}-story.png", dict(d, formato="story"))] if story else [])
+        arte.desenhar(des, pasta)
+        return ia, estilo
+
     itens = []
     for tipo, lista, qtd in (("carrossel", CARROSSEIS, a.carrosseis), ("feed", FEEDS, a.feeds)):
         feitos = 0
@@ -111,6 +178,8 @@ def main():
             if feitos >= qtd:
                 break
             t = lista[est[tipo] % len(lista)]; est[tipo] += 1
+            if t[1] == "ambos":
+                t = (t[0], "gato" if "cat" in CENA[t[0]][1] else "cao") + t[2:]
             try:
                 ok = []
                 for j, p in enumerate(candidatos(cat, t, set(est["usados"]))):
@@ -122,30 +191,34 @@ def main():
                         print("foto falhou", p["id"], e, file=sys.stderr)
                 if len(ok) < 3:
                     raise RuntimeError("menos de 3 produtos")
-                nome = f"{tipo}-{t[0]}"; cena = tmp / f"{nome}.jpg"
-                if a.teste:
-                    Image.new("RGB", (1088, 1360), (190, 160, 130)).save(cena)
-                else:
-                    arte.cena_ia(t[6] + POSE + EXTRA + ", " + arte.ESTILO, cena, 1088, 1360)
-                d = {"titulo": t[2], "destaque": t[3], "sub": t[4], "cta": CTA, "fundo": cena.resolve().as_uri(), "produto": "", "ia": True}
-                des = [(f"{nome}-1.png", d)]
-                if tipo == "feed":
-                    des.append((f"{nome}-story.png", dict(d, formato="story")))
-                arte.desenhar(des, pasta)
+                nome = f"{tipo}-{t[0]}"
+                ia, estilo = capa(t, nome, tipo == "feed")
                 slides = [f"{nome}-1.png"]
                 if tipo == "carrossel":
                     for k, (p, foto) in enumerate(ok, 1):
                         posts.slide_produto(foto, p["nome"], loja_txt(p), k, pasta / f"{nome}-{k + 1}.png", tmp)
                         slides.append(f"{nome}-{k + 1}.png")
                 prods = [p for p, _ in ok]; est["usados"] += [p["id"] for p in prods]
-                itens.append({"tipo": tipo, "tema": t[0], "titulo": t[2], "slides": slides, "legenda": legenda(t, prods),
-                              "story": f"{nome}-story.png" if tipo == "feed" else "", "bicho": t[1]})
-                feitos += 1; print("ok", nome)
+                itens.append({"tipo": tipo, "tema": t[0], "estilo": estilo, "ia": ia, "titulo": t[2], "slides": slides, "legenda": legenda(t, prods),
+                              "story": f"{nome}-story.png" if tipo == "feed" else ""})
+                feitos += 1; print("ok", nome, estilo)
             except Exception as e:
                 print("pulei", tipo, t[0], e, file=sys.stderr)
+    # dicas informativas (cards numerados), intercaladas com os posts de produto
+    import dicas
+    novas = []
+    for _ in range(a.dicas):
+        k = est["dica"]; d = dicas.DICAS[k % len(dicas.DICAS)]; est["dica"] += 1; nome = f"dica-{d[0]}"
+        base = {"estilo": "dica", "titulo": d[1], "destaque": d[2], "itens": d[3], "variante": k, "fundo": ""}
+        arte.desenhar([(f"{nome}-1.png", base), (f"{nome}-story.png", dict(base, formato="story"))], pasta)
+        novas.append({"tipo": "feed", "tema": nome, "estilo": "dica", "ia": False, "revisar": False, "titulo": d[1], "slides": [f"{nome}-1.png"], "legenda": dicas.legenda(d), "story": f"{nome}-story.png"})
+    car = [i for i in itens if i["tipo"] == "carrossel"]; fee = [i for i in itens if i["tipo"] == "feed"]; mix = []
+    while fee or novas:
+        mix += fee[:2]; fee = fee[2:]; mix += novas[:1]; novas = novas[1:]
+    itens = car + mix
     if not itens:
         sys.exit("nenhum post saiu")
-    est["usados"] = est["usados"][-400:]
+    est["usados"] = est["usados"][-400:]; est["fotos"] = est["fotos"][-300:]
     (pasta / "semana.json").write_text(json.dumps({"data": hoje, "itens": itens}, ensure_ascii=False, indent=1))
     est_p.write_text(json.dumps(est, indent=1))
     ind = raiz / "semanas.json"; l = json.loads(ind.read_text()) if ind.exists() else []
