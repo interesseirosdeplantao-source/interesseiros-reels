@@ -49,6 +49,15 @@ def titulo_colorido(d, linhas, f, x, y, destaque, alt):
     return y
 
 
+def chamada(local):
+    """"NITERÓI · RJ" -> "ATENÇÃO, NITERÓI/RJ!"; se for o estado todo, só o nome."""
+    p = [x.strip() for x in str(local).upper().split("·") if x.strip()]
+    if not p:
+        return "ATENÇÃO, TUTORES!"
+    estados = {"GOIÁS", "PARANÁ", "BAHIA", "CEARÁ", "MINAS GERAIS", "ESPÍRITO SANTO", "SANTA CATARINA", "RIO GRANDE DO SUL", "RIO GRANDE DO NORTE", "MATO GROSSO", "MATO GROSSO DO SUL", "PERNAMBUCO", "PARAÍBA", "ALAGOAS", "SERGIPE", "PIAUÍ", "MARANHÃO", "PARÁ", "AMAPÁ", "AMAZONAS", "RORAIMA", "RONDÔNIA", "ACRE", "TOCANTINS", "DISTRITO FEDERAL", "BRASIL"}
+    return "ATENÇÃO, " + (p[0] if len(p) < 2 or p[0] in estados else p[0] + "/" + p[1]) + "!"
+
+
 def render(n, saida):
     img = Image.new("RGB", (W, H), CRE)
     d = ImageDraw.Draw(img)
@@ -63,16 +72,17 @@ def render(n, saida):
     tl = quebra(d, n["titulo"], ft, W - 130)[:3]
     fonte_txt = n.get("local", "")
     sl = quebra(d, n.get("subtitulo", ""), fs, W - 130)[:2]
-    alto = 96 + 40 + 64 + 30 + len(tl) * 84 + 20 + len(sl) * 44 + 40
+    alto = 96 + 112 + 34 + len(tl) * 84 + 20 + len(sl) * 44 + 40
     d.rectangle([0, 96, W, alto], fill=PET)
-    y = 96 + 40
-    fl = F("Poppins-Bold.ttf", 30)
-    loc = n.get("local", "").upper()
-    if loc:
-        lw = d.textlength(loc, font=fl)
-        d.rounded_rectangle([65, y, 65 + lw + 56, y + 58], 29, fill=AMA)
-        d.text((93, y + 10), loc, font=fl, fill=TIN)
-    y += 64 + 30
+    # chamada: faixa amarela de ponta a ponta com a cidade
+    ch = chamada(n.get("local", ""))
+    for tam in range(66, 30, -2):
+        fl = F("Poppins-Bold.ttf", tam)
+        if d.textlength(ch, font=fl) <= W - 90:
+            break
+    d.rectangle([0, 96, W, 208], fill=AMA)
+    d.text((W / 2, 153), ch, font=fl, fill=TIN, anchor="mm")
+    y = 96 + 112 + 34
     y = titulo_colorido(d, tl, ft, 65, y, n.get("destaque", ""), 84)
     y += 14
     for ln in sl:
@@ -131,8 +141,6 @@ def main():
                 continue
             dd, mm, aa = n["data"].split("/")
             destino = RAIZ / "noticias" / f"{n.get('arquivo') or f'{aa}-{mm}-{dd}'}.png"
-            if destino.exists():
-                print("já feita", destino.name); continue
             destino.parent.mkdir(exist_ok=True)
             render(n, destino); print("ok", destino.name)
         except Exception as e:
