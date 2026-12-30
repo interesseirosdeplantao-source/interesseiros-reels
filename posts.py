@@ -58,10 +58,10 @@ def escolher(catalogo, tema):
     return cand[:6]  # 3 + reserva se a foto falhar
 
 
-def slide_produto(foto, nome, loja_txt, k, destino, tmp):
+def slide_produto(foto, nome, loja_txt, k, destino, tmp, total=3):
     """Cartão de produto dos Reels (1080x1920) encaixado no feed 1080x1350."""
     montar.cartao_produto(foto, tmp / "c.jpg")
-    montar.camada_produto(montar.nome_curto(nome), loja_txt, tmp / "p.png", k, 3)
+    montar.camada_produto(montar.nome_curto(nome), loja_txt, tmp / "p.png", k, total)
     alto = Image.open(tmp / "c.jpg").convert("RGBA")
     alto.alpha_composite(Image.open(tmp / "p.png"))
     alto = alto.crop((0, 120, 1080, 1800)).convert("RGB")  # tira as sobras de cima e de baixo

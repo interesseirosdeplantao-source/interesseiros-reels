@@ -105,7 +105,10 @@ def fundo_ia(t, destino):
     return arte.cena_ia(pose + ", the upper 40% of the frame is a calm softly blurred wall, the animal is in the lower half, " + ESTILO_IA, destino, 1088, 1360)
 
 
-def candidatos(cat, t, usados):
+POR_CARROSSEL = 5   # pedido da Mariana 30/12: pelo menos 5 produtos por carrossel
+
+
+def candidatos(cat, t, usados, minimo=3):
     tid, bicho, busca, loja = t[0], t[1], t[5], t[8]
     out = []
     for p in cat:
@@ -117,9 +120,16 @@ def candidatos(cat, t, usados):
             continue
         out.append(p)
     novos = [p for p in out if p["id"] not in usados]
-    base = novos if len(novos) >= 3 else out
+    if len(novos) < minimo:   # completa com os que já saíram, sem repetir
+        resto = [p for p in out if p["id"] in usados]; random.shuffle(resto); novos += resto[:minimo + 3 - len(novos)]
+    base = novos
     random.shuffle(base)
-    return base[:7]
+    vistos, out = set(), []
+    for p in base:   # tira anúncio repetido do mesmo produto
+        c = " ".join(montar.norm(p["nome"]).split()[:5])
+        if c not in vistos:
+            vistos.add(c); out.append(p)
+    return out[:minimo + 4]
 
 
 def loja_txt(p):
@@ -158,15 +168,15 @@ def main():
     ap.add_argument("--teste", action="store_true")
     a = ap.parse_args()
     hoje = dt.date.today().isoformat()
-    raiz = RAIZ / ("saida-teste" if a.teste else "posts"); sufixo = os.environ.get("SUFIXO", ""); hoje += sufixo; pasta = raiz / f"semana-{hoje}"
+    raiz = RAIZ / ("saida-teste" if a.teste else "posts"); sufixo, _, so = os.environ.get("SUFIXO", "").partition(":"); so = [x for x in so.split(",") if x]; hoje += sufixo; pasta = raiz / f"semana-{hoje}"
     tmp = raiz / "_tmp"; tmp.mkdir(parents=True, exist_ok=True); pasta.mkdir(parents=True, exist_ok=True)
     est_p = raiz / "estado.json"
     est = json.loads(est_p.read_text()) if est_p.exists() else {"carrossel": 0, "feed": 0, "usados": []}
     if a.teste:
         cat = []
-        for k in range(6):
+        for k in range(12):
             Image.new("RGB", (800, 800), (225, 225, 225)).save(tmp / f"foto{k}.jpg")
-            cat.append({"id": str(k), "loja": "Shopee", "nome": f"Cama brinquedo arranhador fonte modelo {k} filhote", "foto": str(tmp / f"foto{k}.jpg")})
+            cat.append({"id": str(k), "loja": "Shopee", "nome": f"Modelo {k} cama brinquedo arranhador fonte filhote", "foto": str(tmp / f"foto{k}.jpg")})
     else:
         cat = montar.ler_catalogo(os.environ["CATALOGO_CSV"])
 
@@ -209,7 +219,9 @@ def main():
 
     itens = []
     for tipo, lista, qtd in (("carrossel", CARROSSEIS, a.carrosseis), ("feed", FEEDS, a.feeds)):
-        feitos = 0
+        feitos = 0; precisa = POR_CARROSSEL if tipo == "carrossel" else 3
+        if so and tipo == "carrossel":   # refazer temas escolhidos: letra "e:filhote,bucal" no campo do GitHub
+            lista = [t for t in CARROSSEIS if t[0] in so]; qtd = len(lista); est["guarda"] = est["carrossel"]; est["carrossel"] = 0
         for _ in range(len(lista)):
             if feitos >= qtd:
                 break
@@ -218,21 +230,21 @@ def main():
                 t = (t[0], "gato" if "cat" in CENA[t[0]][1] else "cao") + t[2:]
             try:
                 ok = []
-                for j, p in enumerate(candidatos(cat, t, set(est["usados"]))):
-                    if len(ok) == 3:
+                for j, p in enumerate(candidatos(cat, t, set(est["usados"]), precisa)):
+                    if len(ok) == precisa:
                         break
                     try:
                         ok.append((p, Path(p["foto"]) if a.teste else montar.baixar(p["foto"], tmp / f"{t[0]}{j}.jpg")))
                     except Exception as e:
                         print("foto falhou", p["id"], e, file=sys.stderr)
-                if len(ok) < 3:
-                    raise RuntimeError("menos de 3 produtos")
+                if len(ok) < precisa:
+                    raise RuntimeError(f"menos de {precisa} produtos")
                 nome = f"{tipo}-{t[0]}"
                 ia, estilo, propria = capa(t, nome, tipo == "feed")
                 slides = [f"{nome}-1.png"]
                 if tipo == "carrossel":
                     for k, (p, foto) in enumerate(ok, 1):
-                        posts.slide_produto(foto, p["nome"], loja_txt(p), k, pasta / f"{nome}-{k + 1}.png", tmp)
+                        posts.slide_produto(foto, p["nome"], loja_txt(p), k, pasta / f"{nome}-{k + 1}.png", tmp, precisa)
                         slides.append(f"{nome}-{k + 1}.png")
                 prods = [p for p, _ in ok]; est["usados"] += [p["id"] for p in prods]
                 itens.append({"tipo": tipo, "tema": t[0], "estilo": estilo, "ia": ia, "revisar": not propria, "titulo": t[2], "slides": slides, "legenda": legenda(t, prods),
@@ -240,6 +252,8 @@ def main():
                 feitos += 1; print("ok", nome, estilo)
             except Exception as e:
                 print("pulei", tipo, t[0], e, file=sys.stderr)
+    if "guarda" in est:
+        est["carrossel"] = est.pop("guarda")
     # dicas informativas (cards numerados), intercaladas com os posts de produto
     import dicas
     novas = []
