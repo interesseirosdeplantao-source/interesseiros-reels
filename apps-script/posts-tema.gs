@@ -51,7 +51,7 @@ function importarPostTema() {
     const querStory = p.story && vagasS.length;
     if (!vagas.length && !querStory) return;
     const capa = ptBlob_(pac, p.slides[0]);
-    if (!ptCapaBoa_(capa)) { fora.push(p.tema + ' (' + PT_MOTIVO + ')'); return; }
+    if (p.revisar !== false && !ptCapaBoa_(capa, p.ia !== false)) { fora.push(p.tema + ' (' + PT_MOTIVO + ')'); return; }
     if (vagas.length) {
       const v = vagas.shift();
       const ids = p.slides.map((n, k) => ptSalvar_(pasta, k ? ptBlob_(pac, n) : capa, pac + '-' + n));
@@ -102,35 +102,69 @@ function ptSalvar_(pasta, blob, nome) {
 
 function ptFila_(fila, linha) { fila.appendRow(linha); }
 
-/** Pergunta ao Gemini se o bicho está normal. Se o Gemini não responder, a capa passa e fica anotado no Log. */
-function ptCapaBoa_(blob) {
+/**
+ * DOIS revisores (pedido da Mariana, 30/12). A arte só entra na fila se os dois aprovarem.
+ *  1) Anatomia: conta rabos, traseiras, cabeças e compara o lado do peito com o lado da cabeça.
+ *  2) Olho de dono: procura o que uma pessoa estranharia ao ver o bicho.
+ * Arte com IA: sem resposta do Gemini = reprovada. Foto real: sem resposta = passa.
+ */
+const PT_REVISORES = [
+  'Você é veterinário e perito em imagens falsas. A foto dentro desta arte foi gerada por IA e costuma ter erro de anatomia. Ignore textos e botões. ' +
+  'Examine o animal parte por parte, seguindo o contorno do corpo da cabeça até o rabo, e responda SÓ um JSON: ' +
+  '{"cabecas":n,"rabos":n (conte cada ponta de rabo, inclusive uma que apareça do lado oposto do corpo),"traseiras":n (quantas ancas/quadris; duas ancas em lados opostos do peito = 2),' +
+  '"patas_dianteiras":n,"patas_traseiras":n,"peito_aponta":"esquerda|direita|frente","focinho_aponta":"esquerda|direita|frente",' +
+  '"pescoco_torcido":true/false (true se o peito aponta para um lado e o focinho para o lado oposto),"rosto_visivel":true/false,"partes_intimas":true/false,"pessoa":true/false}',
+  'Você é a dona exigente de um perfil de pets. Esta arte tem um animal feito por IA e você NÃO quer passar vergonha com bicho deformado. Ignore textos e botões. ' +
+  'Primeiro descreva em 2 frases a posição do corpo: onde está a cabeça, para que lado vai o tronco, onde estão a anca e o rabo. Depois procure: corpo duplicado (tronco saindo para os dois lados), dois rabos, ' +
+  'pescoço virado ao contrário do peito, pata que não se liga ao corpo, monte de dedos ou patas embolado, corpo comprido demais, sem cabeça, partes íntimas aparecendo. ' +
+  'Última linha: "NOTA: x" de 0 a 10 para o quanto o corpo parece de um animal de verdade.',
+];
+
+function ptGemini_(texto, blob, modelos) {
   const chave = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
-  const corpo = { contents: [{ role: 'user', parts: [
-    { text: 'Esta arte de Instagram tem uma cena com animal. Reprove SÓ se houver um defeito grave, que qualquer pessoa notaria na hora: animal sem cabeça ou sem rosto, ' +
-      'cabeça ou pata claramente a mais, corpo derretido, cortado ou duplicado, partes íntimas bem visíveis, ou uma pessoa na cena. ' +
-      'São normais e NÃO reprovam: cabeça de lado, olhos fechados, pata dobrada ou escondida, parte do corpo atrás de objeto ou do botão amarelo, fundo desfocado. Na dúvida, aprove. ' +
-      'Responda em uma linha: APROVADA ou REPROVADA: motivo em até 8 palavras.' },
-    { inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }] }], generationConfig: { temperature: 0 } };
-  for (const m of ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-flash-lite-latest']) {
+  const corpo = { contents: [{ role: 'user', parts: [{ inline_data: { mime_type: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) } }, { text: texto }] }], generationConfig: { temperature: 0 } };
+  for (const m of modelos || ['gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-flash-lite-latest']) {
     try {
       const r = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent',
         { method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { 'x-goog-api-key': chave }, payload: JSON.stringify(corpo) });
-      if (r.getResponseCode() === 200) {
-        const t = JSON.parse(r.getContentText()).candidates[0].content.parts.map(x => x.text || '').join(' ');
-        PT_MOTIVO = t.slice(0, 90);
-        return !/REPROVADA/i.test(t);
-      }
+      if (r.getResponseCode() === 200) return JSON.parse(r.getContentText()).candidates[0].content.parts.map(x => x.text || '').join(' ');
     } catch (e) { }
-    Utilities.sleep(4000);
+    Utilities.sleep(3000);
   }
-  ptLog_('capa sem conferência (Gemini fora do ar): ' + blob.getName());
-  return true;
+  return '';
 }
 
-/** Teste (não agenda nada): mostra no Log o que a conferência acha das capas do último pacote. */
+function ptCapaBoa_(blob, ia, modelos) {
+  PT_MOTIVO = '';
+  const a = ptGemini_(PT_REVISORES[0], blob, modelos);
+  let j = null; try { j = JSON.parse(a.slice(a.indexOf('{'), a.lastIndexOf('}') + 1)); } catch (e) { }
+  if (!j) { PT_MOTIVO = 'revisor 1 sem resposta'; if (ia) return false; } else {
+    const erros = [];
+    if (j.cabecas !== 1 || !j.rosto_visivel) erros.push('cabeça');
+    if (j.rabos > 1) erros.push(j.rabos + ' rabos');
+    if (j.traseiras > 1) erros.push('corpo duplicado');
+    if (j.patas_dianteiras > 2 || j.patas_traseiras > 2) erros.push('pata a mais');
+    const op = { esquerda: 'direita', direita: 'esquerda' };
+    if (j.pescoco_torcido || (op[j.peito_aponta] && op[j.peito_aponta] === j.focinho_aponta)) erros.push('pescoço torcido');
+    if (j.partes_intimas) erros.push('partes íntimas');
+    if (j.pessoa) erros.push('pessoa');
+    if (!ia) { const so = erros.filter(x => x === 'pessoa' || x === 'partes íntimas'); PT_MOTIVO = so.join(', '); return !so.length; }
+    if (erros.length) { PT_MOTIVO = 'revisor 1: ' + erros.join(', '); return false; }
+  }
+  if (!ia) return true;
+  const b = ptGemini_(PT_REVISORES[1], blob, modelos), nota = Number((b.match(/NOTA:\s*\**\s*(\d+)/i) || [])[1]);
+  PT_MOTIVO = 'revisor 2: nota ' + nota;
+  return nota >= 9;
+}
+
+/** Teste (não agenda nada). Ruins conhecidas (devem sair): idoso, carrinho, fonte, brinquedos, tapete, cama. Boas: filhote, caro-shopee. */
 function testarCapas() {
-  const res = ['tapete', 'cama', 'brinquedos', 'comedouro', 'arranhador'].map(t => t + ': ' + (ptCapaBoa_(ptBlob_('semana-2026-12-30', 'feed-' + t + '-1.png')) ? 'ok' : 'fora') + ' [' + PT_MOTIVO + ']');
-  ptLog_('teste das capas: ' + res.join(' | '));
+  const s = 'semana-2026-12-30/', lista = ['2026-12-20/1-capa.png', s + 'carrossel-carrinho-1.png', s + 'feed-fonte-1.png', s + 'feed-brinquedos-1.png', s + 'feed-tapete-1.png', s + 'feed-cama-1.png', s + 'carrossel-filhote-1.png', s + 'carrossel-caro-shopee-1.png'];
+  ['gemini-flash-latest', 'gemini-flash-lite-latest'].forEach(m => {
+    const t0 = Date.now();
+    const res = lista.map(n => { if (Date.now() - t0 > 150000) return n + ': sem tempo'; const ok = ptCapaBoa_(ptBlob_('', n), true, [m]); return n.split('/').pop().replace('.png', '') + ': ' + (ok ? 'OK' : 'FORA') + ' [' + PT_MOTIVO + ']'; });
+    ptLog_(m + ' (' + Math.round((Date.now() - t0) / 1000) + 's) ' + res.join(' | '));
+  });
 }
 
 /** Rodar UMA vez: desliga os robôs do estilo antigo. Para voltar atrás: trocarParaCatalogo e ativarCarrosselTemas (Code.gs). */
