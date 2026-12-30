@@ -125,7 +125,8 @@ function evConferir_(n, c, texto, hoje) {
   if (falso) return 'número "' + falso + '" não está na matéria';
   if (n.cidade && txt.indexOf(ncNorm_(n.cidade)) < 0) return 'cidade não está na matéria';
   n.promotores = [].concat(n.promotores || []).filter(x => x && x.nome && txt.indexOf(ncNorm_(x.nome).split(' ')[0]) >= 0).slice(0, 4);
-  n.promotores.forEach(x => { if (ncNorm_(x.nome) === ncNorm_(n.cidade)) x.nome = 'Prefeitura de ' + n.cidade; });
+  n.promotores.forEach(x => { if (ncNorm_(x.nome) === ncNorm_(n.cidade) || /^prefeitura( municipal)?$/.test(ncNorm_(x.nome))) x.nome = 'Prefeitura de ' + n.cidade; });
+  ['titulo', 'subtitulo', 'resumo'].forEach(k => { n[k] = String(n[k] || '').replace(/toxidade/gi, 'toxicidade'); });
   n.local = [n.cidade, n.uf].filter(Boolean).join(' · ');
   return '';
 }
@@ -204,7 +205,8 @@ function evLegenda_(n, c, contas) {
   // o Instagram aceita no máximo 5 hashtags: marca, cidade, instituição, tema e segunda instituição (ou estado)
   const tags = ['#interesseirosdeplantao', n.cidade && tag(n.cidade)].concat(n.promotores.slice(0, 1).map(p => tag(p.nome)), n.tema && '#' + ncNorm_(n.tema).replace(/[^a-z0-9]/g, ''), n.promotores[1] ? tag(n.promotores[1].nome) : (n.uf ? '#Pets' + n.uf : ''))
     .filter(t => t && t.length > 2 && t.length <= 45).filter((t, i, a) => a.map(x => x.toLowerCase()).indexOf(t.toLowerCase()) === i).slice(0, 5);
-  return '📰 ' + n.titulo + (n.cidade ? ' | ' + n.cidade + '/' + n.uf : '') + '\n\n' + n.resumo + '\n\n' +
+  const estado = ncNorm_(n.cidade).length && /^(goias|parana|bahia|ceara|minas gerais|espirito santo|santa catarina|rio grande do (sul|norte)|mato grosso( do sul)?|pernambuco|paraiba|alagoas|sergipe|piaui|maranhao|para|amapa|amazonas|roraima|rondonia|acre|tocantins|distrito federal|brasil)$/.test(ncNorm_(n.cidade));
+  return '🚨 ATENÇÃO, ' + (n.cidade ? n.cidade.toUpperCase() + (n.uf && !estado ? '/' + n.uf : '') : 'TUTORES') + '!\n' + n.titulo + '\n\n' + n.resumo + '\n\n' +
     n.secoes.filter(s => s.rotulo !== 'Quem promove').map(s => (icone[s.rotulo] || '•') + ' ' + s.rotulo + ': ' + s.texto).join('\n') +
     (prom.length ? '\n🤝 Quem promove: ' + prom.join(', ') : '') +
     '\n\nConhece alguém da região? Manda este post 💛\nConfira os detalhes com a organização antes de sair de casa.\nFonte: ' + c.fonte + ', ' + Utilities.formatDate(c.data, NC_TZ, 'dd/MM/yyyy') + '\n\n' + tags.join(' ');
