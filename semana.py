@@ -118,6 +118,8 @@ def candidatos(cat, t, usados, minimo=3):
             continue
         if (bicho == "gato" and c and not g) or (bicho == "cao" and g and not c) or (loja and loja not in l):
             continue
+        if tid == "filhote" and re.search(r"\bossos?\b.*(natural|defumado|suino|bovino|femur)|femur|defumado", n):
+            continue   # osso natural pode lascar: não vai no kit de filhote
         out.append(p)
     novos = [p for p in out if p["id"] not in usados]
     if len(novos) < minimo:   # completa com os que já saíram, sem repetir
